@@ -40,3 +40,4 @@ Thumbs.db
 
 deps_vs2005/
 *.bak
+*.ocx
