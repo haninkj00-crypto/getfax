@@ -1,5 +1,15 @@
 **Windows용 설치/Install for Windows:**[https://github.com/haninkj00-crypto/getfax/releases](https://github.com/haninkj00-crypto/getfax/releases)
 
+> **VB5 소스 인코딩 안내**: `vb/*.frm`, `vb/*.bas` 파일은 GitHub 웹 가독성을 위해 **UTF-8(CRLF)**로 저장되어 있습니다.  
+> VB5 IDE에서 열기 전에는 PowerShell에서 아래 명령으로 **CP949**로 변환한 뒤 열어 주세요.
+>
+> ```powershell
+> Get-ChildItem vb\*.frm, vb\*.bas | ForEach-Object {
+>   $t = Get-Content$_.FullName -Raw -Encoding UTF8
+>   [IO.File]::WriteAllText($_.FullName, $t, [Text.Encoding]::GetEncoding(949))
+> }
+> ```
+
 # Fax C Portable Engine — complete first implementation
 
 This project provides a portable C89 grayscale-to-1-bit fax processing engine, a Python-based source generator for multiple compiler targets, and a Windows GUI application written in Visual Basic 5 (VB5).
