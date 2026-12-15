@@ -279,3 +279,214 @@ fax_engine_status FAX_CALL fax_write_g3_tiff(
     (void)cursor;
     return FAX_ENGINE_OK;
 }
+
+static int fax_pixel_is_white(fax_src_ptr row, long x)
+{
+    if (row == (fax_src_ptr)0 || x < 0L) return 1;
+    return (row[(fax_index)x] != 0) ? 1 : 0;
+}
+
+static long fax_next_change(fax_src_ptr row, long width, long start, int current_white)
+{
+    long i;
+    if (row == (fax_src_ptr)0) return width;
+    i = (start < 0L) ? 0L : (start + 1L);
+    while (i < width) {
+        if (fax_pixel_is_white(row, i) != current_white) return i;
+        ++i;
+    }
+    return width;
+}
+
+static long fax_find_b1(fax_src_ptr ref, long width, long a0, int a0_white)
+{
+    long i;
+    int prev_white;
+    int cur_white;
+    if (ref == (fax_src_ptr)0) return width;
+    if (a0 < 0L) {
+        for (i = 0L; i < width; ++i) {
+            if (fax_pixel_is_white(ref, i) != a0_white) return i;
+        }
+        return width;
+    }
+    prev_white = fax_pixel_is_white(ref, a0);
+    for (i = a0 + 1L; i < width; ++i) {
+        cur_white = fax_pixel_is_white(ref, i);
+        if (cur_white != prev_white) {
+            if (cur_white != a0_white) return i;
+            prev_white = cur_white;
+        }
+    }
+    return width;
+}
+
+static fax_engine_status fax_encode_g4_stream(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    fax_tiff_write_callback callback, void *context, fax_u32 *encoded_size)
+{
+    fax_bit_writer writer;
+    fax_index y;
+    long w;
+    static const char eofb[] = "000000000001000000000001";
+    w = (long)width;
+    writer.callback = callback;
+    writer.context = context;
+    writer.byte_value = 0;
+    writer.bit_count = 0;
+    writer.byte_count = 0UL;
+    writer.failed = 0;
+    for (y = 0UL; y < height; ++y) {
+        fax_src_ptr ref;
+        fax_src_ptr curr;
+        long a0;
+        int a0_white;
+        ref = (y == 0UL) ? (fax_src_ptr)0 : (binary + (y - 1UL) * stride);
+        curr = binary + y * stride;
+        a0 = -1L;
+        a0_white = 1;
+        while (a0 < w) {
+            long a1;
+            long a2;
+            long b1;
+            long b2;
+            long diff;
+            a1 = fax_next_change(curr, w, a0, a0_white);
+            b1 = fax_find_b1(ref, w, a0, a0_white);
+            b2 = (b1 < w) ? fax_next_change(ref, w, b1, !a0_white) : w;
+            if (b2 < a1) {
+                fax_bit_write_code(&writer, "0001");
+                a0 = b2;
+            } else {
+                diff = a1 - b1;
+                if (diff < -3L || diff > 3L) {
+                    a2 = (a1 < w) ? fax_next_change(curr, w, a1, !a0_white) : w;
+                    fax_bit_write_code(&writer, "001");
+                    fax_write_run(&writer, (fax_index)((a0 < 0L) ? a1 : (a1 - a0)), a0_white);
+                    fax_write_run(&writer, (fax_index)(a2 - a1), !a0_white);
+                    a0 = a2;
+                } else {
+                    if (diff == 0L) fax_bit_write_code(&writer, "1");
+                    else if (diff == 1L) fax_bit_write_code(&writer, "011");
+                    else if (diff == 2L) fax_bit_write_code(&writer, "000011");
+                    else if (diff == 3L) fax_bit_write_code(&writer, "0000011");
+                    else if (diff == -1L) fax_bit_write_code(&writer, "010");
+                    else if (diff == -2L) fax_bit_write_code(&writer, "000010");
+                    else fax_bit_write_code(&writer, "0000010");
+                    a0 = a1;
+                    a0_white = !a0_white;
+                }
+            }
+        }
+    }
+    fax_bit_write_code(&writer, eofb);
+    fax_bit_finish(&writer);
+    if (writer.failed) return FAX_ENGINE_WRITE_ERROR;
+    if (encoded_size != (fax_u32 *)0) *encoded_size = writer.byte_count;
+    return FAX_ENGINE_OK;
+}
+
+fax_engine_status FAX_CALL fax_write_g3_raw(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    fax_tiff_write_callback writer, void *writer_context)
+{
+    fax_index y;
+    fax_u32 row_size;
+    fax_engine_status status;
+    static const char eol_bytes[2] = {0x00, 0x10};
+    int rtc;
+    if (binary == (fax_src_ptr)0 || writer == (fax_tiff_write_callback)0 ||
+        width == 0UL || height == 0UL || stride < width) {
+        return FAX_ENGINE_INVALID_ARGUMENT;
+    }
+    for (y = 0UL; y < height; ++y) {
+        status = fax_encode_g3_row(binary + y * stride, width,
+                                   writer, writer_context, &row_size);
+        if (status != FAX_ENGINE_OK) return status;
+    }
+    for (rtc = 0; rtc < 6; ++rtc) {
+        if (fax_emit_bytes(writer, writer_context, (const fax_u8 *)eol_bytes, 2UL) != 0) {
+            return FAX_ENGINE_WRITE_ERROR;
+        }
+    }
+    return FAX_ENGINE_OK;
+}
+
+fax_engine_status FAX_CALL fax_write_g4_raw(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    fax_tiff_write_callback writer, void *writer_context)
+{
+    fax_u32 total_bytes;
+    if (binary == (fax_src_ptr)0 || writer == (fax_tiff_write_callback)0 ||
+        width == 0UL || height == 0UL || stride < width) {
+        return FAX_ENGINE_INVALID_ARGUMENT;
+    }
+    return fax_encode_g4_stream(binary, width, height, stride,
+                                writer, writer_context, &total_bytes);
+}
+
+fax_engine_status FAX_CALL fax_write_g4_tiff(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    double dpi_x, double dpi_y,
+    fax_engine_workspace *workspace,
+    fax_tiff_write_callback writer, void *writer_context)
+{
+    fax_index ifd_end;
+    fax_index xres_position;
+    fax_index yres_position;
+    fax_index pixels_position;
+    fax_u32 encoded_bytes;
+    fax_u32 written_bytes;
+    fax_u32 x_num;
+    fax_u32 y_num;
+    fax_u32 denominator;
+    fax_engine_status status;
+    (void)workspace;
+    if (binary == (fax_src_ptr)0 || writer == (fax_tiff_write_callback)0 ||
+        width == 0UL || height == 0UL || stride < width ||
+        dpi_x <= 0.0 || dpi_y <= 0.0) {
+        return FAX_ENGINE_INVALID_ARGUMENT;
+    }
+    status = fax_encode_g4_stream(binary, width, height, stride,
+                                  (fax_tiff_write_callback)0, (void *)0,
+                                  &encoded_bytes);
+    if (status != FAX_ENGINE_OK) return status;
+    ifd_end = 8UL + 2UL + 14UL * 12UL + 4UL;
+    xres_position = ifd_end;
+    yres_position = xres_position + 8UL;
+    pixels_position = yres_position + 8UL;
+    if (pixels_position > 0xffffffffUL - encoded_bytes) return FAX_ENGINE_NUMERIC_RANGE;
+    denominator = 1000UL;
+    x_num = (fax_u32)(dpi_x * 1000.0 + 0.5);
+    y_num = (fax_u32)(dpi_y * 1000.0 + 0.5);
+    if (x_num == 0UL || y_num == 0UL) return FAX_ENGINE_NUMERIC_RANGE;
+    {
+        static const fax_u8 header[8] = {0x49,0x49,0x2a,0x00,0x08,0x00,0x00,0x00};
+        if (fax_emit_bytes(writer, writer_context, header, 8UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    }
+    if (fax_write_u16(writer, writer_context, 14U) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 256U, 4U, 1UL, (fax_u32)width) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 257U, 4U, 1UL, (fax_u32)height) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 258U, 3U, 1UL, 1UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 259U, 3U, 1UL, 4UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 262U, 3U, 1UL, 0UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 273U, 4U, 1UL, (fax_u32)pixels_position) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 277U, 3U, 1UL, 1UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 278U, 4U, 1UL, (fax_u32)height) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 279U, 4U, 1UL, encoded_bytes) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 282U, 5U, 1UL, (fax_u32)xres_position) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 283U, 5U, 1UL, (fax_u32)yres_position) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 284U, 3U, 1UL, 1UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 293U, 4U, 1UL, 0UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_ifd_entry(writer, writer_context, 296U, 3U, 1UL, 2UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_u32(writer, writer_context, 0UL) != 0) return FAX_ENGINE_WRITE_ERROR;
+    if (fax_write_u32(writer, writer_context, x_num) != 0 ||
+        fax_write_u32(writer, writer_context, denominator) != 0 ||
+        fax_write_u32(writer, writer_context, y_num) != 0 ||
+        fax_write_u32(writer, writer_context, denominator) != 0) return FAX_ENGINE_WRITE_ERROR;
+    status = fax_encode_g4_stream(binary, width, height, stride,
+                                  writer, writer_context, &written_bytes);
+    if (status != FAX_ENGINE_OK) return status;
+    if (written_bytes != encoded_bytes) return FAX_ENGINE_WRITE_ERROR;
+    return FAX_ENGINE_OK;
+}

@@ -6,15 +6,19 @@ Public gGamma As Double
 Public gSerpentine As Integer
 Public gOptionsAccepted As Boolean
 Public gCustomChosen As Boolean
-' °íÁ¤ °ª »ç¿ë ¿É¼Ç Áß Local Dark / CLAHE Àü¿ë °ª
+' ê³ ì • ê°’ ì‚¬ìš© ì˜µì…˜ ì¤‘ Local Dark / CLAHE ì „ìš© ê°’
 Public gSigma As Double
 Public gStrength As Double
 Public gFloor As Double
 Public gClip As Double
-' º¯È¯ ÀÛ¾÷(frmProgress)ÀÇ °á°ú
+' ë³€í™˜ ì‘ì—…(frmProgress)ì˜ ê²°ê³¼
 Public gJobSuccess As Boolean
 Public gJobCancelled As Boolean
 Public gJobMessage As String
+' ì¶œë ¥ í¬ë§· ë° í•´ìƒë„ ì„¤ì •
+Public gOutputCodec As String
+Public gOutputContainer As String
+Public gFaxRes As String
 
 Public Function SelectOpenFile(ByVal owner As Long, ByVal filter As String, _
                                ByVal initialPath As String) As String
@@ -31,15 +35,15 @@ Public Function SelectOpenFile(ByVal owner As Long, ByVal filter As String, _
     ofn.lpstrFileTitle = String$(260, vbNullChar)
     ofn.nMaxFileTitle = Len(ofn.lpstrFileTitle)
     ofn.lpstrInitialDir = ParentFolder(initialPath)
-    ofn.lpstrTitle = "¿øº» ÀÌ¹ÌÁö ¼±ÅÃ"
+    ofn.lpstrTitle = "ì›ë³¸ ì´ë¯¸ì§€ ì„ íƒ"
     ofn.lpfnHook = hookProc
-    ' OFN_EXPLORER¸¦ ÁöÁ¤ÇÏÁö ¾Ê°í ÈÅÀ» ÄÑ Win3.1 ÅÛÇÃ¸´À» ¿äÃ»ÇÕ´Ï´Ù.
+    ' OFN_EXPLORERë¥¼ ì§€ì •í•˜ì§€ ì•Šê³  í›…ì„ ì¼œ Win3.1 í…œí”Œë¦¿ì„ ìš”ì²­í•©ë‹ˆë‹¤.
     ofn.flags = OFN_ENABLEHOOK Or OFN_PATHMUSTEXIST Or OFN_FILEMUSTEXIST
     If GetOpenFileNameA(ofn) <> 0 Then SelectOpenFile = Left$(ofn.lpstrFile, InStr(ofn.lpstrFile, vbNullChar) - 1)
 End Function
 
-Public Function SelectSaveFile(ByVal owner As Long, ByVal filter As String, _
-                               ByVal initialPath As String) As String
+Public Function SelectSaveFileEx(ByVal owner As Long, ByVal filter As String, _
+                                 ByVal initialPath As String, ByRef filterIndex As Long) As String
     Dim ofn As OPENFILENAME
     Dim hookProc As Long
     hookProc = GetDummyHookPointer()
@@ -47,19 +51,29 @@ Public Function SelectSaveFile(ByVal owner As Long, ByVal filter As String, _
     ofn.lStructSize = Len(ofn)
     ofn.hwndOwner = owner
     ofn.lpstrFilter = MakeDialogFilter(filter)
-    ofn.nFilterIndex = 1
+    ofn.nFilterIndex = IIf(filterIndex > 0, filterIndex, 1)
     ofn.lpstrFile = String$(1024, vbNullChar)
     If Len(initialPath) > 0 Then Mid$(ofn.lpstrFile, 1, Len(initialPath)) = initialPath
     ofn.nMaxFile = Len(ofn.lpstrFile)
     ofn.lpstrFileTitle = String$(260, vbNullChar)
     ofn.nMaxFileTitle = Len(ofn.lpstrFileTitle)
     ofn.lpstrInitialDir = ParentFolder(initialPath)
-    ofn.lpstrTitle = "TIFF ÀúÀå À§Ä¡"
+    ofn.lpstrTitle = "íŒ©ìŠ¤ ì¶œë ¥ ì €ì¥ ìœ„ì¹˜"
     ofn.lpstrDefExt = "TIF"
     ofn.lpfnHook = hookProc
-    ' OFN_EXPLORER¸¦ ÁöÁ¤ÇÏÁö ¾Ê°í ÈÅÀ» ÄÑ Win3.1 ÅÛÇÃ¸´À» ¿äÃ»ÇÕ´Ï´Ù.
+    ' OFN_EXPLORERë¥¼ ì§€ì •í•˜ì§€ ì•Šê³  í›…ì„ ì¼œ Win3.1 í…œí”Œë¦¿ì„ ìš”ì²­í•©ë‹ˆë‹¤.
     ofn.flags = OFN_ENABLEHOOK Or OFN_PATHMUSTEXIST Or OFN_OVERWRITEPROMPT
-    If GetSaveFileNameA(ofn) <> 0 Then SelectSaveFile = Left$(ofn.lpstrFile, InStr(ofn.lpstrFile, vbNullChar) - 1)
+    If GetSaveFileNameA(ofn) <> 0 Then
+        filterIndex = ofn.nFilterIndex
+        SelectSaveFileEx = Left$(ofn.lpstrFile, InStr(ofn.lpstrFile, vbNullChar) - 1)
+    End If
+End Function
+
+Public Function SelectSaveFile(ByVal owner As Long, ByVal filter As String, _
+                               ByVal initialPath As String) As String
+    Dim idx As Long
+    idx = 1
+    SelectSaveFile = SelectSaveFileEx(owner, filter, initialPath, idx)
 End Function
 
 Private Function MakeDialogFilter(ByVal source As String) As String
@@ -85,12 +99,12 @@ Private Function ParentFolder(ByVal path As String) As String
     Next i
 End Function
 
-' ¼Ò¼ö´Â Áö¿ª ¼³Á¤°ú ¹«°üÇÏ°Ô '.'·Î º¯È¯±â¿¡ Àü´ŞÇÕ´Ï´Ù. (Str$´Â Ç×»ó '.')
+' ì†Œìˆ˜ëŠ” ì§€ì—­ ì„¤ì •ê³¼ ë¬´ê´€í•˜ê²Œ '.'ë¡œ ë³€í™˜ê¸°ì— ì „ë‹¬í•©ë‹ˆë‹¤. (Str$ëŠ” í•­ìƒ '.')
 Private Function Num(ByVal v As Double) As String
     Num = Trim$(Str$(v))
 End Function
 
-' ¿É¼Ç Ã¢¿¡¼­ Á¤ÇÑ °ªÀ» C º¯È¯±â(fax_engine_test)ÀÇ ¸í·ÉÇà ÀÎÀÚ·Î ¸¸µì´Ï´Ù.
+' ì˜µì…˜ ì°½ì—ì„œ ì •í•œ ê°’ì„ C ë³€í™˜ê¸°(fax_engine_test)ì˜ ëª…ë ¹í–‰ ì¸ìë¡œ ë§Œë“­ë‹ˆë‹¤.
 Public Function BuildOptionArgs() As String
     Dim s As String
     Select Case gFamily
@@ -122,7 +136,7 @@ Public Function LastPosition(ByVal value As String, ByVal findText As String) As
     Next i
 End Function
 
-' ÇÑ ÆäÀÌÁö¸¸ º¯È¯ÇÏ¸é ÁöÁ¤ ÀÌ¸§À» »ç¿ëÇÏ°í, ¹üÀ§ º¯È¯Àº ÆäÀÌÁö ¹øÈ£¸¦ ÆÄÀÏ¸í¿¡ ºÙÀÔ´Ï´Ù.
+' í•œ í˜ì´ì§€ë§Œ ë³€í™˜í•˜ë©´ ì§€ì • ì´ë¦„ì„ ì‚¬ìš©í•˜ê³ , ë²”ìœ„ ë³€í™˜ì€ í˜ì´ì§€ ë²ˆí˜¸ë¥¼ íŒŒì¼ëª…ì— ë¶™ì…ë‹ˆë‹¤.
 Public Function PageOutputName(ByVal selected As String, ByVal pageNumber As Long, _
                                ByVal firstPage As Long, ByVal lastPage As Long) As String
     Dim p As Long
@@ -138,3 +152,81 @@ Public Function PageOutputName(ByVal selected As String, ByVal pageNumber As Lon
     End If
 End Function
 
+
+
+Public Sub EnsureOutputDefaults()
+    If Len(gOutputCodec) = 0 Then gOutputCodec = "g3"
+    If Len(gOutputContainer) = 0 Then gOutputContainer = "tiff"
+    If Len(gFaxRes) = 0 Then gFaxRes = "fine"
+End Sub
+
+Public Sub ApplySaveFilterSelection(ByVal filterIndex As Long)
+    EnsureOutputDefaults
+    Select Case filterIndex
+        Case 1: gOutputCodec = "g3": gOutputContainer = "tiff": gFaxRes = "fine"
+        Case 2: gOutputCodec = "g3": gOutputContainer = "tiff": gFaxRes = "normal"
+        Case 3: gOutputCodec = "g3": gOutputContainer = "tiff": gFaxRes = "sfine"
+        Case 4: gOutputCodec = "g4": gOutputContainer = "tiff": gFaxRes = "fine"
+        Case 5: gOutputCodec = "g4": gOutputContainer = "tiff": gFaxRes = "normal"
+        Case 6: gOutputCodec = "g4": gOutputContainer = "tiff": gFaxRes = "sfine"
+        Case 7: gOutputCodec = "g3": gOutputContainer = "raw": gFaxRes = "fine"
+        Case 8: gOutputCodec = "g3": gOutputContainer = "raw": gFaxRes = "normal"
+        Case 9: gOutputCodec = "g3": gOutputContainer = "raw": gFaxRes = "sfine"
+        Case 10: gOutputCodec = "g4": gOutputContainer = "raw": gFaxRes = "fine"
+        Case 11: gOutputCodec = "g4": gOutputContainer = "raw": gFaxRes = "normal"
+        Case 12: gOutputCodec = "g4": gOutputContainer = "raw": gFaxRes = "sfine"
+    End Select
+End Sub
+
+Public Sub SyncOutputFromExtension(ByVal path As String)
+    Dim p As Long
+    Dim ext As String
+    EnsureOutputDefaults
+    p = LastPosition(path, ".")
+    If p = 0 Then Exit Sub
+    ext = LCase$(Mid$(path, p + 1))
+    If ext = "g3" Then
+        gOutputCodec = "g3"
+        gOutputContainer = "raw"
+    ElseIf ext = "g4" Then
+        gOutputCodec = "g4"
+        gOutputContainer = "raw"
+    ElseIf ext = "tif" Or ext = "tiff" Then
+        gOutputContainer = "tiff"
+    End If
+End Sub
+
+Public Function BuildJobContent(ByVal sourceFile As String, ByVal outputPrefix As String, _
+                                ByVal mode As String, ByVal pageIndex As Long, _
+                                ByVal progressFile As String) As String
+    Dim s As String
+    EnsureOutputDefaults
+    s = "input=" & sourceFile & vbCrLf & _
+        "output_prefix=" & outputPrefix & vbCrLf & _
+        "mode=" & mode & vbCrLf & _
+        "page=" & CStr(pageIndex) & vbCrLf & _
+        "color=luma" & vbCrLf & _
+        "fit=physical" & vbCrLf & _
+        "fax_res=" & gFaxRes & vbCrLf & _
+        "codec=" & gOutputCodec & vbCrLf & _
+        "container=" & gOutputContainer & vbCrLf & _
+        "white_floor=252" & vbCrLf & _
+        "progress=" & progressFile & vbCrLf
+    If mode = "apply" Then
+        Select Case gFamily
+            Case 1: s = s & "family=local_dark" & vbCrLf
+            Case 2: s = s & "family=clahe" & vbCrLf
+            Case Else: s = s & "family=gamma" & vbCrLf
+        End Select
+        s = s & "gamma=" & Num(gGamma) & vbCrLf
+        s = s & "serpentine=" & IIf(gSerpentine <> 0, "1", "0") & vbCrLf
+        If gFamily = 1 Then
+            s = s & "sigma=" & Num(gSigma) & vbCrLf & _
+                    "strength=" & Num(gStrength) & vbCrLf & _
+                    "floor=" & Num(gFloor) & vbCrLf
+        ElseIf gFamily = 2 Then
+            s = s & "clip=" & Num(gClip) & vbCrLf
+        End If
+    End If
+    BuildJobContent = s
+End Function

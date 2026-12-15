@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin VB.Form frmAbout 
    BorderStyle     =   3  'Fixed Dialog
-   Caption         =   "getfax Á¤º¸"
+   Caption         =   "getfax ì •ë³´"
    ClientHeight    =   3555
    ClientLeft      =   2340
    ClientTop       =   1935
@@ -30,7 +30,7 @@ Begin VB.Form frmAbout
    End
    Begin VB.CommandButton cmdOK 
       Cancel          =   -1  'True
-      Caption         =   "È®ÀÎ"
+      Caption         =   "í™•ì¸"
       Default         =   -1  'True
       Height          =   345
       Left            =   4245
@@ -39,7 +39,7 @@ Begin VB.Form frmAbout
       Width           =   1260
    End
    Begin VB.CommandButton cmdSysInfo 
-      Caption         =   "½Ã½ºÅÛ Á¤º¸"
+      Caption         =   "ì‹œìŠ¤í…œ ì •ë³´"
       Height          =   345
       Left            =   4260
       TabIndex        =   2
@@ -47,7 +47,7 @@ Begin VB.Form frmAbout
       Width           =   1245
    End
    Begin VB.Label whoami 
-      Caption         =   "ÀÌµµ¿ø Á¦ÀÛ. https://github.com/haninkj00-crypto"
+      Caption         =   "ì´ë„ì› ì œì‘. https://github.com/haninkj00-crypto"
       Height          =   375
       Left            =   960
       TabIndex        =   7
@@ -64,7 +64,7 @@ Begin VB.Form frmAbout
       Y2              =   1687.583
    End
    Begin VB.Label lblDescription 
-      Caption         =   "º¹ÀâÇÑ ÄÃ·¯¿Í ¹«´Ì°¡ ÀÖ´Â ¹®¼­¸¦ ÃÖ´ëÇÑ º¸Á¸ÇÏ¿© ÆÑ½º¿ë ÀÌ¹ÌÁö·Î ¸¸µì´Ï´Ù."
+      Caption         =   "ë³µì¡í•œ ì»¬ëŸ¬ì™€ ë¬´ëŠ¬ê°€ ìˆëŠ” ë¬¸ì„œë¥¼ ìµœëŒ€í•œ ë³´ì¡´í•˜ì—¬ íŒ©ìŠ¤ìš© ì´ë¯¸ì§€ë¡œ ë§Œë“­ë‹ˆë‹¤."
       ForeColor       =   &H00000000&
       Height          =   570
       Left            =   1050
@@ -73,7 +73,7 @@ Begin VB.Form frmAbout
       Width           =   3885
    End
    Begin VB.Label lblTitle 
-      Caption         =   "getfax(64ºñÆ®¿ë)"
+      Caption         =   "lbltitle"
       ForeColor       =   &H00000000&
       Height          =   480
       Left            =   1050
@@ -91,7 +91,7 @@ Begin VB.Form frmAbout
       Y2              =   1697.936
    End
    Begin VB.Label lblVersion 
-      Caption         =   "0.9.9 (2026-11-06)"
+      Caption         =   "ver and date"
       Height          =   225
       Left            =   1050
       TabIndex        =   6
@@ -99,7 +99,7 @@ Begin VB.Form frmAbout
       Width           =   3885
    End
    Begin VB.Label lblDisclaimer 
-      Caption         =   "°³¹ßÀÚ´Â º» ÇÁ·Î±×·¥ÀÇ µ¿ÀÛ¿¡ ´ëÇØ ¹ıÀûÀÎ Ã¥ÀÓÀÌ ¾øÀ¸¸ç ´Ü¼ø °øÀ¯ ¸ñÀûÀ¸·Î ¹èÆ÷ÇÏ¿´½À´Ï´Ù."
+      Caption         =   "ê°œë°œìëŠ” ë³¸ í”„ë¡œê·¸ë¨ì˜ ë™ì‘ì— ëŒ€í•´ ë²•ì ì¸ ì±…ì„ì´ ì—†ìœ¼ë©° ë‹¨ìˆœ ê³µìœ  ëª©ì ìœ¼ë¡œ ë°°í¬í•˜ì˜€ìŠµë‹ˆë‹¤."
       ForeColor       =   &H00000000&
       Height          =   825
       Left            =   255
@@ -152,9 +152,9 @@ Private Sub cmdOK_Click()
 End Sub
 
 Private Sub Form_Load()
-    Me.Caption = App.Title & " Á¤º¸"
-    lblVersion.Caption = "¹öÀü " & App.Major & "." & App.Minor & "." & App.Revision & " (2026-11-06)"
-    lblTitle.Caption = App.Title & "64ºñÆ®¿ë"
+    Me.Caption = App.Title & " ì •ë³´"
+    lblVersion.Caption = "ë²„ì „ " & App.Major & "." & App.Minor & "." & App.Revision & " (2026-12-15)"
+    lblTitle.Caption = App.Title
 End Sub
 
 Public Sub StartSysInfo()

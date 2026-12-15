@@ -11,7 +11,7 @@ Begin VB.Form main
    ScaleWidth      =   6150
    StartUpPosition =   3  'Windows Default
    Begin VB.CommandButton aboutbox 
-      Caption         =   "Á¤º¸"
+      Caption         =   "ì •ë³´"
       Height          =   255
       Left            =   4920
       TabIndex        =   17
@@ -19,7 +19,7 @@ Begin VB.Form main
       Width           =   975
    End
    Begin VB.CommandButton cmdSetOptions 
-      Caption         =   "°ª ¼³Á¤"
+      Caption         =   "ê°’ ì„¤ì •"
       Enabled         =   0   'False
       Height          =   375
       Left            =   360
@@ -28,7 +28,7 @@ Begin VB.Form main
       Width           =   1575
    End
    Begin VB.CommandButton ExecuteButton 
-      Caption         =   "º¯È¯ ½ÇÇà"
+      Caption         =   "ë³€í™˜ ì‹¤í–‰"
       Height          =   375
       Left            =   4080
       TabIndex        =   15
@@ -36,7 +36,7 @@ Begin VB.Form main
       Width           =   1575
    End
    Begin VB.OptionButton OptionValueApply 
-      Caption         =   "°íÁ¤ °ª »ç¿ë"
+      Caption         =   "ê³ ì • ê°’ ì‚¬ìš©"
       Height          =   255
       Index           =   2
       Left            =   4080
@@ -45,7 +45,7 @@ Begin VB.Form main
       Width           =   1815
    End
    Begin VB.OptionButton OptionValueFull 
-      Caption         =   "ÀüÃ¼ Å½»ö"
+      Caption         =   "ì „ì²´ íƒìƒ‰"
       Height          =   255
       Index           =   1
       Left            =   2640
@@ -54,7 +54,7 @@ Begin VB.Form main
       Width           =   1215
    End
    Begin VB.OptionButton OptionvalueAdaptive 
-      Caption         =   "ÀÚµ¿ ÃßÃµ"
+      Caption         =   "ìë™ ì¶”ì²œ"
       Height          =   255
       Index           =   0
       Left            =   1200
@@ -63,7 +63,7 @@ Begin VB.Form main
       Width           =   1215
    End
    Begin VB.CheckBox IsFull 
-      Caption         =   "ÀüÃ¼"
+      Caption         =   "ì „ì²´"
       Enabled         =   0   'False
       Height          =   315
       Left            =   4680
@@ -88,7 +88,7 @@ Begin VB.Form main
       Width           =   735
    End
    Begin VB.CommandButton BrowseOutputPath 
-      Caption         =   "Ã£¾Æº¸±â"
+      Caption         =   "ì°¾ì•„ë³´ê¸°"
       Height          =   255
       Left            =   4920
       TabIndex        =   4
@@ -104,7 +104,7 @@ Begin VB.Form main
       Width           =   4215
    End
    Begin VB.CommandButton BrowseInputPath 
-      Caption         =   "Ã£¾Æº¸±â"
+      Caption         =   "ì°¾ì•„ë³´ê¸°"
       Height          =   255
       Left            =   4920
       TabIndex        =   2
@@ -120,7 +120,7 @@ Begin VB.Form main
       Width           =   4215
    End
    Begin VB.Label Label1 
-      Caption         =   "¼º´É:"
+      Caption         =   "ì„±ëŠ¥:"
       Height          =   255
       Left            =   360
       TabIndex        =   14
@@ -136,7 +136,7 @@ Begin VB.Form main
       Width           =   255
    End
    Begin VB.Label PageNumLabel 
-      Caption         =   "ÆäÀÌÁö ¹øÈ£:"
+      Caption         =   "í˜ì´ì§€ ë²ˆí˜¸:"
       Height          =   255
       Left            =   360
       TabIndex        =   12
@@ -145,7 +145,7 @@ Begin VB.Form main
    End
    Begin VB.Label output 
       AutoSize        =   -1  'True
-      Caption         =   "ÀúÀå À§Ä¡"
+      Caption         =   "ì €ì¥ ìœ„ì¹˜"
       Height          =   195
       Left            =   360
       TabIndex        =   11
@@ -154,7 +154,7 @@ Begin VB.Form main
    End
    Begin VB.Label input 
       AutoSize        =   -1  'True
-      Caption         =   "¿øº» ÆÄÀÏ"
+      Caption         =   "ì›ë³¸ íŒŒì¼"
       Height          =   195
       Left            =   360
       TabIndex        =   0
@@ -168,8 +168,8 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-' VB5´Â Declare¿¡¼­ »ç¿ëÇÏ´Â »ç¿ëÀÚ Á¤ÀÇ Çü½ÄÀ» ¸ÕÀú ¼±¾ğÇØ¾ß ÇÕ´Ï´Ù.
-' VB5´Â 32ºñÆ® ÇÁ·Î¼¼½ºÀÌ¹Ç·Î ÇÚµé°ú Æ÷ÀÎÅÍ´Â LongÀ¸·Î Àü´ŞÇÕ´Ï´Ù.
+' VB5ëŠ” Declareì—ì„œ ì‚¬ìš©í•˜ëŠ” ì‚¬ìš©ì ì •ì˜ í˜•ì‹ì„ ë¨¼ì € ì„ ì–¸í•´ì•¼ í•©ë‹ˆë‹¤.
+' VB5ëŠ” 32ë¹„íŠ¸ í”„ë¡œì„¸ìŠ¤ì´ë¯€ë¡œ í•¸ë“¤ê³¼ í¬ì¸í„°ëŠ” Longìœ¼ë¡œ ì „ë‹¬í•©ë‹ˆë‹¤.
 Private Type GDIPlusStartupInput
     GdiplusVersion As Long
     DebugEventCallback As Long
@@ -183,7 +183,7 @@ Private Type GUID
     Data4(0 To 7) As Byte
 End Type
 
-' GDI+´Â TIFF ÆäÀÌÁö ¼ö Á¶È¸¿¡¸¸ »ç¿ëÇÕ´Ï´Ù. º¯È¯±â ½ÇÇàÀº frmProgress°¡ ¸Ã½À´Ï´Ù.
+' GDI+ëŠ” TIFF í˜ì´ì§€ ìˆ˜ ì¡°íšŒì—ë§Œ ì‚¬ìš©í•©ë‹ˆë‹¤. ë³€í™˜ê¸° ì‹¤í–‰ì€ frmProgressê°€ ë§¡ìŠµë‹ˆë‹¤.
 Private Declare Function GdiplusStartup Lib "gdiplus.dll" (ByRef token As Long, ByRef startupData As GDIPlusStartupInput, ByVal output As Long) As Long
 Private Declare Function GdiplusShutdown Lib "gdiplus.dll" (ByVal token As Long) As Long
 Private Declare Function GdipLoadImageFromFile Lib "gdiplus.dll" (ByVal fileName As Long, ByRef image As Long) As Long
@@ -192,18 +192,66 @@ Private Declare Function GdipImageGetFrameDimensionsList Lib "gdiplus.dll" (ByVa
 Private Declare Function GdipImageGetFrameCount Lib "gdiplus.dll" (ByVal image As Long, ByRef dimensionID As GUID, ByRef count As Long) As Long
 Private Declare Function GdipDisposeImage Lib "gdiplus.dll" (ByVal image As Long) As Long
 
+Private Type SECURITY_ATTRIBUTES
+    nLength As Long
+    lpSecurityDescriptor As Long
+    bInheritHandle As Long
+End Type
+Private Type PAGE_STARTUPINFO
+    cb As Long
+    lpReserved As String
+    lpDesktop As String
+    lpTitle As String
+    dwX As Long
+    dwY As Long
+    dwXSize As Long
+    dwYSize As Long
+    dwXCountChars As Long
+    dwYCountChars As Long
+    dwFillAttribute As Long
+    dwFlags As Long
+    wShowWindow As Integer
+    cbReserved2 As Integer
+    lpReserved2 As Long
+    hStdInput As Long
+    hStdOutput As Long
+    hStdError As Long
+End Type
+Private Type PAGE_PROCESS_INFORMATION
+    hProcess As Long
+    hThread As Long
+    dwProcessId As Long
+    dwThreadId As Long
+End Type
+Private Declare Function CreateFileA Lib "kernel32" (ByVal lpFileName As String, ByVal dwDesiredAccess As Long, ByVal dwShareMode As Long, ByRef lpSecurityAttributes As SECURITY_ATTRIBUTES, ByVal dwCreationDisposition As Long, ByVal dwFlagsAndAttributes As Long, ByVal hTemplateFile As Long) As Long
+Private Declare Function CreateProcessPage Lib "kernel32" Alias "CreateProcessA" (ByVal appName As String, ByVal commandLine As String, ByVal processAttributes As Long, ByVal threadAttributes As Long, ByVal inheritHandles As Long, ByVal creationFlags As Long, ByVal environment As Long, ByVal currentDirectory As String, ByRef si As PAGE_STARTUPINFO, ByRef pi As PAGE_PROCESS_INFORMATION) As Long
+Private Declare Function WaitForSingleObjectPage Lib "kernel32" Alias "WaitForSingleObject" (ByVal handle As Long, ByVal milliseconds As Long) As Long
+Private Declare Function GetExitCodeProcessPage Lib "kernel32" Alias "GetExitCodeProcess" (ByVal handle As Long, ByRef exitCode As Long) As Long
+Private Declare Function CloseHandlePage Lib "kernel32" Alias "CloseHandle" (ByVal handle As Long) As Long
+Private Declare Function GetTempPathPage Lib "kernel32" Alias "GetTempPathA" (ByVal bufferLength As Long, ByVal buffer As String) As Long
+Private Declare Function GetTickCountPage Lib "kernel32" Alias "GetTickCount" () As Long
+Private Const GENERIC_WRITE_ACCESS As Long = &H40000000
+Private Const FILE_SHARE_READ_WRITE As Long = 3
+Private Const CREATE_ALWAYS_DISP As Long = 2
+Private Const FILE_ATTRIBUTE_NORMAL_FLAG As Long = &H80
+Private Const INVALID_HANDLE_VAL As Long = -1
+Private Const STARTF_USESHOWWINDOW_FLAG As Long = 1
+Private Const STARTF_USESTDHANDLES_FLAG As Long = &H100
+Private Const CREATE_NO_WINDOW_FLAG As Long = &H8000000
 Private Const TIFF_PAGE_DIMENSION As Long = &H7462DC86
 Private mPageCount As Long
 Private mInputValid As Boolean
 Private mOutputValid As Boolean
 Private mUpdatingPages As Boolean
+Private mLastInputPath As String
+Private mSaveFilterIndex As Long
 
 Private Sub aboutbox_Click()
-' frmAboutÀ» ¸ğ´Ş Ã¢À¸·Î Ç¥½Ã
+' frmAboutì„ ëª¨ë‹¬ ì°½ìœ¼ë¡œ í‘œì‹œ
     frmAbout.Show vbModal, Me
 End Sub
 
-' Æû ½ÃÀÛ ½Ã °æ·Î, ÆäÀÌÁö ¼±ÅÃ, ½ÇÇà ¹öÆ°ÀÇ ÃÊ±â »óÅÂ¸¦ ¸ÂÃä´Ï´Ù.
+' í¼ ì‹œì‘ ì‹œ ê²½ë¡œ, í˜ì´ì§€ ì„ íƒ, ì‹¤í–‰ ë²„íŠ¼ì˜ ì´ˆê¸° ìƒíƒœë¥¼ ë§ì¶¥ë‹ˆë‹¤.
 Private Sub Form_Load()
     Me.Caption = App.Title & " " & App.Major & "." & App.Minor & "." & App.Revision
     
@@ -219,25 +267,48 @@ Private Sub Form_Load()
     PageNumberTo.ListIndex = 0
     IsFull.value = 0
     gCustomChosen = False
+    mLastInputPath = ""
+    mSaveFilterIndex = 1
+    EnsureOutputDefaults
 
     UpdateInputState
     UpdateOutputState
 End Sub
 
-' ÀÔ·Â ´ëÈ­»óÀÚ´Â Ãë¼Ò ½Ã ±âÁ¸ °æ·Î¸¦ À¯ÁöÇÏ°í, ¼±ÅÃµÈ °æ·Î¸¦ ÅØ½ºÆ® »óÀÚ¿¡ ¹İ¿µÇÕ´Ï´Ù.
+' ì…ë ¥ ëŒ€í™”ìƒìëŠ” ì·¨ì†Œ ì‹œ ê¸°ì¡´ ê²½ë¡œë¥¼ ìœ ì§€í•˜ê³ , ì„ íƒëœ ê²½ë¡œë¥¼ í…ìŠ¤íŠ¸ ìƒìì— ë°˜ì˜í•©ë‹ˆë‹¤.
 Private Sub BrowseInputPath_Click()
     Dim selectedPath As String
     selectedPath = SelectOpenFile(Me.hWnd, _
-        "ÀÌ¹ÌÁö ÆÄÀÏ|*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.bmp;*.pgm|¸ğµç ÆÄÀÏ|*.*", _
+        "ì´ë¯¸ì§€ íŒŒì¼|*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.bmp;*.pgm|ëª¨ë“  íŒŒì¼|*.*", _
         InputPath.Text)
     If Len(selectedPath) > 0 Then InputPath.Text = selectedPath
 End Sub
 
 Private Sub BrowseOutputPath_Click()
     Dim selectedPath As String
-    selectedPath = SelectSaveFile(Me.hWnd, _
-        "TIFF ÀÌ¹ÌÁö|*.tif;*.tiff|¸ğµç ÆÄÀÏ|*.*", OutputPath.Text)
-    If Len(selectedPath) > 0 Then OutputPath.Text = selectedPath
+    Dim filterStr As String
+    Dim idx As Long
+    filterStr = "G3 TIFF - Fine (204x196)|*.tif;*.tiff|" & _
+                "G3 TIFF - ì¼ë°˜ (204x98)|*.tif;*.tiff|" & _
+                "G3 TIFF - SuperFine (204x392)|*.tif;*.tiff|" & _
+                "G4 TIFF - Fine (204x196)|*.tif;*.tiff|" & _
+                "G4 TIFF - ì¼ë°˜ (204x98)|*.tif;*.tiff|" & _
+                "G4 TIFF - SuperFine (204x392)|*.tif;*.tiff|" & _
+                "G3 ì›ë³¸ ë°ì´í„° - Fine (*.g3)|*.g3|" & _
+                "G3 ì›ë³¸ ë°ì´í„° - ì¼ë°˜ (*.g3)|*.g3|" & _
+                "G3 ì›ë³¸ ë°ì´í„° - SuperFine (*.g3)|*.g3|" & _
+                "G4 ì›ë³¸ ë°ì´í„° - Fine (*.g4)|*.g4|" & _
+                "G4 ì›ë³¸ ë°ì´í„° - ì¼ë°˜ (*.g4)|*.g4|" & _
+                "G4 ì›ë³¸ ë°ì´í„° - SuperFine (*.g4)|*.g4|" & _
+                "ëª¨ë“  íŒŒì¼|*.*"
+    idx = IIf(mSaveFilterIndex > 0, mSaveFilterIndex, 1)
+    selectedPath = SelectSaveFileEx(Me.hWnd, filterStr, OutputPath.Text, idx)
+    If Len(selectedPath) > 0 Then
+        mSaveFilterIndex = idx
+        ApplySaveFilterSelection idx
+        OutputPath.Text = selectedPath
+        SyncOutputFromExtension selectedPath
+    End If
 End Sub
 
 Private Sub InputPath_Change()
@@ -245,10 +316,11 @@ Private Sub InputPath_Change()
 End Sub
 
 Private Sub OutputPath_Change()
+    SyncOutputFromExtension OutputPath.Text
     UpdateOutputState
 End Sub
 
-' ÀüÃ¼ ÆäÀÌÁö ¼±ÅÃÀº 1ºÎÅÍ ¸¶Áö¸· ÆäÀÌÁö±îÁö·Î °íÁ¤ÇÏ°í ¼öµ¿ ¹üÀ§ ÀÔ·ÂÀ» ¸·½À´Ï´Ù.
+' ì „ì²´ í˜ì´ì§€ ì„ íƒì€ 1ë¶€í„° ë§ˆì§€ë§‰ í˜ì´ì§€ê¹Œì§€ë¡œ ê³ ì •í•˜ê³  ìˆ˜ë™ ë²”ìœ„ ì…ë ¥ì„ ë§‰ìŠµë‹ˆë‹¤.
 Private Sub IsFull_Click()
     mUpdatingPages = True
     If IsFull.value = 1 Then
@@ -287,7 +359,7 @@ End Sub
 Private Sub OptionValueFull_Click(Index As Integer)
     UpdateOptionButton
 End Sub
-' °íÁ¤ °ª »ç¿ë Áß¿¡ °ªÀ» ´Ù½Ã °íÄ¥ ¼ö ÀÖ°Ô ÇÕ´Ï´Ù. Ãë¼ÒÇÏ¸é ÀÌÀü °ªÀ» ±×´ë·Î ¾¹´Ï´Ù.
+' ê³ ì • ê°’ ì‚¬ìš© ì¤‘ì— ê°’ì„ ë‹¤ì‹œ ê³ ì¹  ìˆ˜ ìˆê²Œ í•©ë‹ˆë‹¤. ì·¨ì†Œí•˜ë©´ ì´ì „ ê°’ì„ ê·¸ëŒ€ë¡œ ì”ë‹ˆë‹¤.
 Private Sub cmdSetOptions_Click()
     gOptionsAccepted = False
     appyCustomOptions.Show vbModal, Me
@@ -296,7 +368,7 @@ End Sub
 Private Sub UpdateOptionButton()
     cmdSetOptions.Enabled = OptionValueApply(2).value
 End Sub
-' º¯È¯Àº ¸ğ´Ş ÁøÇà Ã¢(frmProgress)ÀÌ ¼öÇàÇÕ´Ï´Ù. ¿©±â¼­´Â ÀÔ·Â °Ë»ç¸¸ ÇÏ°í °á°ú¸¦ ¾È³»ÇÕ´Ï´Ù.
+' ë³€í™˜ì€ ëª¨ë‹¬ ì§„í–‰ ì°½(frmProgress)ì´ ìˆ˜í–‰í•©ë‹ˆë‹¤. ì—¬ê¸°ì„œëŠ” ì…ë ¥ ê²€ì‚¬ë§Œ í•˜ê³  ê²°ê³¼ë¥¼ ì•ˆë‚´í•©ë‹ˆë‹¤.
 Private Sub ExecuteButton_Click()
     Dim mode As String
     Dim firstPage As Long
@@ -304,11 +376,11 @@ Private Sub ExecuteButton_Click()
     UpdateInputState
     UpdateOutputState
     If Not mInputValid Then
-        MsgBox "ÀĞÀ» ¼ö ÀÖ´Â Áö¿ø ÀÌ¹ÌÁö ÆÄÀÏÀ» ÁöÁ¤ÇÏ¼¼¿ä.", vbExclamation, Me.Caption
+        MsgBox "ì½ì„ ìˆ˜ ìˆëŠ” ì§€ì› ì´ë¯¸ì§€ íŒŒì¼ì„ ì§€ì •í•˜ì„¸ìš”.", vbExclamation, Me.Caption
         Exit Sub
     End If
     If Not mOutputValid Then
-        MsgBox "ÀúÀåÇÒ TIFF ÆÄÀÏ °æ·Î¸¦ È®ÀÎÇÏ¼¼¿ä.", vbExclamation, Me.Caption
+        MsgBox "ì €ì¥í•  TIFF íŒŒì¼ ê²½ë¡œë¥¼ í™•ì¸í•˜ì„¸ìš”.", vbExclamation, Me.Caption
         Exit Sub
     End If
     If OptionValueFull(1).value Then
@@ -318,7 +390,7 @@ Private Sub ExecuteButton_Click()
     Else
         mode = "adaptive"
     End If
-    ' °íÁ¤ °ª »ç¿ëÀÎµ¥ ¾ÆÁ÷ °ªÀ» Á¤ÇÏÁö ¾Ê¾Ò´Ù¸é ¿É¼Ç Ã¢ºÎÅÍ ¿±´Ï´Ù.
+    ' ê³ ì • ê°’ ì‚¬ìš©ì¸ë° ì•„ì§ ê°’ì„ ì •í•˜ì§€ ì•Šì•˜ë‹¤ë©´ ì˜µì…˜ ì°½ë¶€í„° ì—½ë‹ˆë‹¤.
     If mode = "apply" And Not gCustomChosen Then
         gOptionsAccepted = False
         appyCustomOptions.Show vbModal, Me
@@ -336,28 +408,28 @@ Private Sub ExecuteButton_Click()
         lastPage = 1
     End If
     If firstPage < 1 Or lastPage < firstPage Or lastPage > mPageCount Then
-        MsgBox "ÆäÀÌÁö ¹üÀ§¸¦ È®ÀÎÇÏ¼¼¿ä.", vbExclamation, Me.Caption
+        MsgBox "í˜ì´ì§€ ë²”ìœ„ë¥¼ í™•ì¸í•˜ì„¸ìš”.", vbExclamation, Me.Caption
         Exit Sub
     End If
     If DestinationsExist(firstPage, lastPage) Then
-        If MsgBox("°°Àº ÀÌ¸§ÀÇ Ãâ·Â ÆÄÀÏÀÌ ÀÖ½À´Ï´Ù. µ¤¾î¾µ±î¿ä?", _
+        If MsgBox("ê°™ì€ ì´ë¦„ì˜ ì¶œë ¥ íŒŒì¼ì´ ìˆìŠµë‹ˆë‹¤. ë®ì–´ì“¸ê¹Œìš”?", _
                   vbQuestion Or vbYesNo Or vbDefaultButton2, Me.Caption) <> vbYes Then Exit Sub
     End If
     ExecuteButton.Enabled = False
     frmProgress.Setup InputPath.Text, OutputPath.Text, mode, firstPage, lastPage
     frmProgress.Show vbModal, Me
     UpdateExecuteState
-    ' ¸ğ´Ş Ã¢ÀÌ ´İÈù µÚ¿¡´Â frmProgress¸¦ ´Ù½Ã ÂüÁ¶ÇÏÁö ¾Ê°í °ø¿ë °á°ú º¯¼ö¸¸ ÀĞ½À´Ï´Ù.
+    ' ëª¨ë‹¬ ì°½ì´ ë‹«íŒ ë’¤ì—ëŠ” frmProgressë¥¼ ë‹¤ì‹œ ì°¸ì¡°í•˜ì§€ ì•Šê³  ê³µìš© ê²°ê³¼ ë³€ìˆ˜ë§Œ ì½ìŠµë‹ˆë‹¤.
     If gJobCancelled Then
         MsgBox gJobMessage, vbInformation, Me.Caption
     ElseIf Not gJobSuccess Then
-        MsgBox gJobMessage & vbCrLf & "¹é¿£µå ÆÄÀÏÀÌ ¾ø°Å³ª ÀÔ·Â Çü½Ä/ÆäÀÌÁö°¡ Áö¿øµÇÁö ¾ÊÀ» ¼ö ÀÖ½À´Ï´Ù.", _
+        MsgBox gJobMessage & vbCrLf & "ë°±ì—”ë“œ íŒŒì¼ì´ ì—†ê±°ë‚˜ ì…ë ¥ í˜•ì‹/í˜ì´ì§€ê°€ ì§€ì›ë˜ì§€ ì•Šì„ ìˆ˜ ìˆìŠµë‹ˆë‹¤.", _
             vbExclamation, Me.Caption
     ElseIf firstPage = lastPage Then
-        MsgBox "º¯È¯ÀÌ ¿Ï·áµÇ¾ú½À´Ï´Ù." & vbCrLf & PageOutputName(OutputPath.Text, firstPage, firstPage, lastPage), _
+        MsgBox "ë³€í™˜ì´ ì™„ë£Œë˜ì—ˆìŠµë‹ˆë‹¤." & vbCrLf & PageOutputName(OutputPath.Text, firstPage, firstPage, lastPage), _
             vbInformation, Me.Caption
     Else
-        MsgBox "º¯È¯ÀÌ ¿Ï·áµÇ¾ú½À´Ï´Ù. ÆäÀÌÁö¸¶´Ù º°µµÀÇ TIFF ÆÄÀÏ·Î ÀúÀåÇß½À´Ï´Ù.", vbInformation, Me.Caption
+        MsgBox "ë³€í™˜ì´ ì™„ë£Œë˜ì—ˆìŠµë‹ˆë‹¤. í˜ì´ì§€ë§ˆë‹¤ ë³„ë„ì˜ TIFF íŒŒì¼ë¡œ ì €ì¥í–ˆìŠµë‹ˆë‹¤.", vbInformation, Me.Caption
     End If
 End Sub
 Private Sub UpdateInputState()
@@ -395,6 +467,64 @@ BadInput:
     UpdateExecuteState
 End Sub
 
+Private Function QueryBackendPageCount(ByVal fileName As String) As Long
+    Dim exe As String
+    Dim tmpDir As String
+    Dim tmpFile As String
+    Dim n As Long
+    Dim sa As SECURITY_ATTRIBUTES
+    Dim hFile As Long
+    Dim si As PAGE_STARTUPINFO
+    Dim pi As PAGE_PROCESS_INFORMATION
+    Dim cmd As String
+    Dim exitCode As Long
+    Dim f As Integer
+    Dim lineText As String
+    Dim parsed As Long
+    QueryBackendPageCount = 0
+    exe = App.path & "\faxeng32.exe"
+    If Len(Dir$(exe)) = 0 Then Exit Function
+    tmpDir = String$(260, vbNullChar)
+    n = GetTempPathPage(Len(tmpDir), tmpDir)
+    If n > 0 Then tmpDir = Left$(tmpDir, n) Else tmpDir = App.path & "\"
+    tmpFile = tmpDir & "faxpg_" & Hex$(GetTickCountPage()) & ".txt"
+    sa.nLength = Len(sa)
+    sa.bInheritHandle = 1
+    hFile = CreateFileA(tmpFile, GENERIC_WRITE_ACCESS, FILE_SHARE_READ_WRITE, sa, CREATE_ALWAYS_DISP, FILE_ATTRIBUTE_NORMAL_FLAG, 0)
+    If hFile = INVALID_HANDLE_VAL Or hFile = 0 Then Exit Function
+    si.cb = Len(si)
+    si.dwFlags = STARTF_USESHOWWINDOW_FLAG Or STARTF_USESTDHANDLES_FLAG
+    si.wShowWindow = 0
+    si.hStdOutput = hFile
+    si.hStdError = hFile
+    cmd = Chr$(34) & exe & Chr$(34) & " --page-count " & Chr$(34) & fileName & Chr$(34)
+    If CreateProcessPage(exe, cmd, 0, 0, 1, CREATE_NO_WINDOW_FLAG, 0, App.path, si, pi) <> 0 Then
+        CloseHandlePage pi.hThread
+        WaitForSingleObjectPage pi.hProcess, 10000
+        If GetExitCodeProcessPage(pi.hProcess, exitCode) <> 0 And exitCode = 0 Then
+            CloseHandlePage pi.hProcess
+            CloseHandlePage hFile
+            On Error Resume Next
+            f = FreeFile
+            Open tmpFile For Input As #f
+            If Err.Number = 0 And Not EOF(f) Then
+                Line Input #f, lineText
+                parsed = CLng(Val(Trim$(lineText)))
+                If parsed > 0 Then QueryBackendPageCount = parsed
+            End If
+            Close #f
+            Kill tmpFile
+            On Error GoTo 0
+            Exit Function
+        End If
+        CloseHandlePage pi.hProcess
+    End If
+    CloseHandlePage hFile
+    On Error Resume Next
+    Kill tmpFile
+    On Error GoTo 0
+End Function
+
 Private Function GetTiffPageCount(ByVal fileName As String) As Long
     Dim startup As GDIPlusStartupInput
     Dim token As Long
@@ -402,7 +532,12 @@ Private Function GetTiffPageCount(ByVal fileName As String) As Long
     Dim nDims As Long
     Dim nPages As Long
     Dim dimension As GUID
-    Dim rc As Long
+    Dim backendPages As Long
+    backendPages = QueryBackendPageCount(fileName)
+    If backendPages > 0 Then
+        GetTiffPageCount = backendPages
+        Exit Function
+    End If
     On Error GoTo Done
     GetTiffPageCount = 1
     startup.GdiplusVersion = 1
@@ -423,7 +558,7 @@ Shutdown:
 Done:
 End Function
 
-' ÀÔ·Â TIFF°¡ ¹Ù²ğ ¶§ ÆäÀÌÁö ¸ñ·ÏÀ» ´Ù½Ã ¸¸µé°í ±âÁ¸ ¹üÀ§°¡ À¯È¿ÇÏ¸é º¸Á¸ÇÕ´Ï´Ù.
+' ì…ë ¥ TIFFê°€ ë°”ë€” ë•Œ í˜ì´ì§€ ëª©ë¡ì„ ë‹¤ì‹œ ë§Œë“¤ê³  ê¸°ì¡´ ë²”ìœ„ê°€ ìœ íš¨í•˜ë©´ ë³´ì¡´í•©ë‹ˆë‹¤.
 Private Sub ConfigurePageLists()
     Dim oldFrom As Long
     Dim oldTo As Long
@@ -440,10 +575,16 @@ Private Sub ConfigurePageLists()
         PageNumberFrom.AddItem CStr(i)
         PageNumberTo.AddItem CStr(i)
     Next i
-    fromPage = oldFrom
-    If fromPage < 1 Or fromPage > mPageCount Then fromPage = 1
-    toPage = oldTo
-    If toPage < 1 Or toPage > mPageCount Then toPage = mPageCount
+    If mLastInputPath <> InputPath.Text Then
+        mLastInputPath = InputPath.Text
+        fromPage = 1
+        toPage = mPageCount
+    Else
+        fromPage = oldFrom
+        If fromPage < 1 Or fromPage > mPageCount Then fromPage = 1
+        toPage = oldTo
+        If toPage < 1 Or toPage > mPageCount Then toPage = mPageCount
+    End If
     PageNumberFrom.ListIndex = fromPage - 1
     PageNumberTo.ListIndex = toPage - 1
     PageNumberFrom.Enabled = (IsFull.value = 0 And mPageCount > 1)
@@ -480,7 +621,7 @@ Private Sub UpdateOutputState()
     p = LastPosition(OutputPath.Text, ".")
     If p = 0 Then GoTo Finish
     ext = LCase$(Mid$(OutputPath.Text, p + 1))
-    If ext <> "tif" And ext <> "tiff" Then GoTo Finish
+    If ext <> "tif" And ext <> "tiff" And ext <> "g3" And ext <> "g4" Then GoTo Finish
     slash = LastPosition(OutputPath.Text, "\")
     If slash = 0 Then
         folder = App.path

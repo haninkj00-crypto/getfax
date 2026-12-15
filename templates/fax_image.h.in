@@ -16,6 +16,29 @@ typedef enum fax_image_format {
     FAX_IMAGE_TIFF = 5
 } fax_image_format;
 
+typedef enum fax_color_profile {
+    FAX_COLOR_LUMA = 0,     /* standard 77*R + 150*G + 29*B */
+    FAX_COLOR_RED = 1,      /* R channel */
+    FAX_COLOR_GREEN = 2,    /* G channel */
+    FAX_COLOR_BLUE = 3,     /* B channel */
+    FAX_COLOR_MIN_RGB = 4   /* min(R, G, B) */
+} fax_color_profile;
+
+typedef enum fax_fit_mode {
+    FAX_FIT_NONE = 0,       /* keep original pixel dimensions */
+    FAX_FIT_WIDTH = 1,      /* scale to target_width with aspect ratio */
+    FAX_FIT_PHYSICAL = 2    /* preserve physical size at target_dpi + white pad */
+} fax_fit_mode;
+
+typedef struct fax_image_load_options {
+    fax_index target_width; /* 0 = keep original width */
+    double target_dpi_x;    /* e.g. 204.0 (0 = square pixel aspect) */
+    double target_dpi_y;    /* e.g. 196.0 (0 = square pixel aspect) */
+    int fit_mode;           /* fax_fit_mode */
+    int color_profile;      /* fax_color_profile */
+    unsigned int white_floor; /* 0 = off; 1..255 snaps >= white_floor to 255 */
+} fax_image_load_options;
+
 typedef struct fax_image {
     fax_u8 *pixels;              /* owned, contiguous 8-bit grayscale */
     fax_index width;
@@ -37,6 +60,24 @@ typedef struct fax_image {
  */
 int FAX_CALL fax_image_load_file(
     const char *path, unsigned long page_index, fax_image *image,
+    char *error_text, fax_index error_capacity);
+
+/*
+ * Extended loader supporting streaming area resampling to target_width,
+ * physical DPI fitting with white padding, color channel/profile selection,
+ * and gentle near-white noise floor cleanup.
+ */
+int FAX_CALL fax_image_load_file_ex(
+    const char *path, unsigned long page_index,
+    const fax_image_load_options *options, fax_image *image,
+    char *error_text, fax_index error_capacity);
+
+/*
+ * Query the number of pages/directories in an image file without decoding
+ * pixel data. Returns 1 for non-TIFF formats.
+ */
+int FAX_CALL fax_image_get_page_count(
+    const char *path, unsigned long *page_count,
     char *error_text, fax_index error_capacity);
 
 void FAX_CALL fax_image_release(fax_image *image);

@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin VB.Form appyCustomOptions 
    BorderStyle     =   3  'Fixed Dialog
-   Caption         =   "¼Ó¼º°ª ÁöÁ¤"
+   Caption         =   "ì†ì„±ê°’ ì§€ì •"
    ClientHeight    =   4500
    ClientLeft      =   45
    ClientTop       =   330
@@ -19,7 +19,7 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       TabIndex        =   9
       Text            =   "0.75"
-      ToolTipText     =   "CLAHEÀÇ ´ëºñ Á¦ÇÑ°ªÀÔ´Ï´Ù. Å¬¼ö·Ï ´ëºñ°¡ °­ÇØÁı´Ï´Ù. (0.1 ~ 10, ¿¹: 0.75)"
+      ToolTipText     =   "CLAHEì˜ ëŒ€ë¹„ ì œí•œê°’ì…ë‹ˆë‹¤. í´ìˆ˜ë¡ ëŒ€ë¹„ê°€ ê°•í•´ì§‘ë‹ˆë‹¤. (0.1 ~ 10, ì˜ˆ: 0.75)"
       Top             =   2520
       Visible         =   0   'False
       Width           =   1575
@@ -29,7 +29,7 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       TabIndex        =   7
       Text            =   "0"
-      ToolTipText     =   "±¹¼Ò ¾îµÎ¿ò °è»ê¿¡¼­ ¹«½ÃÇÒ ÃÖ¼Ò Â÷ÀÌÀÔ´Ï´Ù. (0 ~ 1, ¿¹: 0)"
+      ToolTipText     =   "êµ­ì†Œ ì–´ë‘ì›€ ê³„ì‚°ì—ì„œ ë¬´ì‹œí•  ìµœì†Œ ì°¨ì´ì…ë‹ˆë‹¤. (0 ~ 1, ì˜ˆ: 0)"
       Top             =   3360
       Visible         =   0   'False
       Width           =   1575
@@ -39,7 +39,7 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       TabIndex        =   5
       Text            =   "0.425"
-      ToolTipText     =   "ÁÖº¯º¸´Ù ¾îµÎ¿î ºÎºĞÀ» ¾ó¸¶³ª ´õ ÁøÇÏ°Ô ÇÒÁö Á¤ÇÕ´Ï´Ù. (0 ~ 2, ¿¹: 0.425)"
+      ToolTipText     =   "ì£¼ë³€ë³´ë‹¤ ì–´ë‘ìš´ ë¶€ë¶„ì„ ì–¼ë§ˆë‚˜ ë” ì§„í•˜ê²Œ í• ì§€ ì •í•©ë‹ˆë‹¤. (0 ~ 2, ì˜ˆ: 0.425)"
       Top             =   2940
       Visible         =   0   'False
       Width           =   1575
@@ -49,14 +49,14 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       TabIndex        =   3
       Text            =   "7"
-      ToolTipText     =   "ÁÖº¯ ¹à±â¸¦ ±¸ÇÒ ¶§ Èå¸² ¹İ°æ(ÇÈ¼¿)ÀÔ´Ï´Ù. (0.5 ~ 85, ¿¹: 7)"
+      ToolTipText     =   "ì£¼ë³€ ë°ê¸°ë¥¼ êµ¬í•  ë•Œ íë¦¼ ë°˜ê²½(í”½ì…€)ì…ë‹ˆë‹¤. (0.5 ~ 85, ì˜ˆ: 7)"
       Top             =   2520
       Visible         =   0   'False
       Width           =   1575
    End
    Begin VB.CommandButton CancelButton 
       Cancel          =   -1  'True
-      Caption         =   "Ãë¼Ò"
+      Caption         =   "ì·¨ì†Œ"
       Height          =   375
       Left            =   1440
       TabIndex        =   11
@@ -64,7 +64,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1335
    End
    Begin VB.CommandButton ConfirmButton 
-      Caption         =   "È®ÀÎ"
+      Caption         =   "í™•ì¸"
       Default         =   -1  'True
       Height          =   375
       Left            =   3000
@@ -76,7 +76,7 @@ Begin VB.Form appyCustomOptions
       Height          =   255
       Left            =   2040
       TabIndex        =   2
-      ToolTipText     =   "¿Õº¹ ½ºÄµ(Áö±×Àç±×)À» ÅëÇØ ¿ÀÂ÷ È®»ê ÆĞÅÏÀÌ »ı±â´Â °ÍÀ» ¹æÁöÇÕ´Ï´Ù."
+      ToolTipText     =   "ì™•ë³µ ìŠ¤ìº”(ì§€ê·¸ì¬ê·¸)ì„ í†µí•´ ì˜¤ì°¨ í™•ì‚° íŒ¨í„´ì´ ìƒê¸°ëŠ” ê²ƒì„ ë°©ì§€í•©ë‹ˆë‹¤."
       Top             =   2040
       Width           =   855
    End
@@ -85,7 +85,7 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       TabIndex        =   1
       Text            =   "0.85"
-      ToolTipText     =   "ÀüÃ¼ÀûÀÎ ÀÌ¹ÌÁöÀÇ Áß°£ ¹à±â¸¦ Á¶ÀıÇÏ´Â °ªÀÔ´Ï´Ù. (0.1 ~ 5, ¿¹: 0.85)"
+      ToolTipText     =   "ì „ì²´ì ì¸ ì´ë¯¸ì§€ì˜ ì¤‘ê°„ ë°ê¸°ë¥¼ ì¡°ì ˆí•˜ëŠ” ê°’ì…ë‹ˆë‹¤. (0.1 ~ 5, ì˜ˆ: 0.85)"
       Top             =   1560
       Width           =   1575
    End
@@ -94,12 +94,12 @@ Begin VB.Form appyCustomOptions
       Left            =   2040
       Style           =   2  'Dropdown List
       TabIndex        =   0
-      ToolTipText     =   "ÀüÃ³¸® ¾Ë°í¸®Áò ¹æ½ÄÀÔ´Ï´Ù."
+      ToolTipText     =   "ì „ì²˜ë¦¬ ì•Œê³ ë¦¬ì¦˜ ë°©ì‹ì…ë‹ˆë‹¤."
       Top             =   1080
       Width           =   1935
    End
    Begin VB.Label lblClip 
-      Caption         =   "´ëºñ Á¦ÇÑ(clip)"
+      Caption         =   "ëŒ€ë¹„ ì œí•œ(clip)"
       Height          =   255
       Left            =   240
       TabIndex        =   15
@@ -108,7 +108,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1695
    End
    Begin VB.Label lblFloor 
-      Caption         =   "ÃÖ¼Ò Â÷ÀÌ(floor)"
+      Caption         =   "ìµœì†Œ ì°¨ì´(floor)"
       Height          =   255
       Left            =   240
       TabIndex        =   14
@@ -117,7 +117,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1695
    End
    Begin VB.Label lblStrength 
-      Caption         =   "°­µµ"
+      Caption         =   "ê°•ë„"
       Height          =   255
       Left            =   240
       TabIndex        =   13
@@ -126,7 +126,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1695
    End
    Begin VB.Label lblSigma 
-      Caption         =   "Èå¸² ¹İ°æ"
+      Caption         =   "íë¦¼ ë°˜ê²½"
       Height          =   255
       Left            =   240
       TabIndex        =   12
@@ -143,7 +143,7 @@ Begin VB.Form appyCustomOptions
       Width           =   4455
    End
    Begin VB.Label Label2 
-      Caption         =   "Áö±×Àç±×·Î ½ºÄµ"
+      Caption         =   "ì§€ê·¸ì¬ê·¸ë¡œ ìŠ¤ìº”"
       Height          =   255
       Left            =   240
       TabIndex        =   6
@@ -151,7 +151,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1575
    End
    Begin VB.Label Label1 
-      Caption         =   "°¨¸¶"
+      Caption         =   "ê°ë§ˆ"
       Height          =   255
       Left            =   240
       TabIndex        =   4
@@ -159,7 +159,7 @@ Begin VB.Form appyCustomOptions
       Width           =   1575
    End
    Begin VB.Label familyLable 
-      Caption         =   "¾Ë°í¸®Áò"
+      Caption         =   "ì•Œê³ ë¦¬ì¦˜"
       Height          =   255
       Left            =   240
       TabIndex        =   16
@@ -177,7 +177,7 @@ Option Explicit
 Private Sub Form_Load()
     gOptionsAccepted = False
     familyValue.Clear
-    familyValue.AddItem "°¨¸¶ º¸Á¤"
+    familyValue.AddItem "ê°ë§ˆ ë³´ì •"
     familyValue.AddItem "Local Dark"
     familyValue.AddItem "CLAHE"
     If gFamily < 0 Or gFamily > 2 Then gFamily = 0
@@ -185,7 +185,7 @@ Private Sub Form_Load()
     If gSigma <= 0 Then gSigma = 7
     If gStrength <= 0 Then gStrength = 0.425
     If gClip <= 0 Then gClip = 0.75
-    ' Ã³À½ ¿­ ¶§´Â ¿ÀÂ÷ È®»ê ¹«´Ì¸¦ ¸·´Â ¿Õº¹ ½ºÄµÀ» ±âº»À¸·Î ÄÕ´Ï´Ù.
+    ' ì²˜ìŒ ì—´ ë•ŒëŠ” ì˜¤ì°¨ í™•ì‚° ë¬´ëŠ¬ë¥¼ ë§‰ëŠ” ì™•ë³µ ìŠ¤ìº”ì„ ê¸°ë³¸ìœ¼ë¡œ ì¼­ë‹ˆë‹¤.
     If Not gCustomChosen Then gSerpentine = 1
     gammaValue.Text = CStr(gGamma)
     sigmaValue.Text = CStr(gSigma)
@@ -197,7 +197,7 @@ Private Sub Form_Load()
     UpdateFamilyRows
 End Sub
 
-' ¼±ÅÃÇÑ ¾Ë°í¸®Áò¿¡ ÇØ´çÇÏ´Â ÀÔ·ÂÄ­¸¸ º¸¿© Áİ´Ï´Ù.
+' ì„ íƒí•œ ì•Œê³ ë¦¬ì¦˜ì— í•´ë‹¹í•˜ëŠ” ì…ë ¥ì¹¸ë§Œ ë³´ì—¬ ì¤ë‹ˆë‹¤.
 Private Sub UpdateFamilyRows()
     Dim isLocal As Boolean
     Dim isClahe As Boolean
@@ -217,17 +217,17 @@ Private Sub familyValue_Click()
     UpdateFamilyRows
 End Sub
 
-' ¼ıÀÚ ÀÔ·Â°ú ¹üÀ§¸¦ °Ë»çÇÕ´Ï´Ù. ½ÇÆĞÇÏ¸é ÇØ´ç Ä­À¸·Î ÀÌµ¿ÇÕ´Ï´Ù.
+' ìˆ«ì ì…ë ¥ê³¼ ë²”ìœ„ë¥¼ ê²€ì‚¬í•©ë‹ˆë‹¤. ì‹¤íŒ¨í•˜ë©´ í•´ë‹¹ ì¹¸ìœ¼ë¡œ ì´ë™í•©ë‹ˆë‹¤.
 Private Function ReadRange(box As TextBox, ByVal lo As Double, ByVal hi As Double, _
                            ByVal what As String, ByRef result As Double) As Boolean
     If Not IsNumeric(box.Text) Then
-        MsgBox what & "Àº(´Â) ¼ıÀÚ·Î ÀÔ·ÂÇÏ¼¼¿ä.", vbExclamation, Me.Caption
+        MsgBox what & "ì€(ëŠ”) ìˆ«ìë¡œ ì…ë ¥í•˜ì„¸ìš”.", vbExclamation, Me.Caption
         box.SetFocus
         Exit Function
     End If
     result = CDbl(box.Text)
     If result < lo Or result > hi Then
-        MsgBox what & "Àº(´Â) " & CStr(lo) & "¿¡¼­ " & CStr(hi) & " »çÀÌ¿©¾ß ÇÕ´Ï´Ù.", _
+        MsgBox what & "ì€(ëŠ”) " & CStr(lo) & "ì—ì„œ " & CStr(hi) & " ì‚¬ì´ì—¬ì•¼ í•©ë‹ˆë‹¤.", _
                vbExclamation, Me.Caption
         box.SetFocus
         Exit Function
@@ -242,19 +242,19 @@ Private Sub ConfirmButton_Click()
     Dim vFloor As Double
     Dim vClip As Double
     If familyValue.ListIndex < 0 Then
-        MsgBox "¾Ë°í¸®ÁòÀ» ¼±ÅÃÇÏ¼¼¿ä.", vbExclamation, Me.Caption
+        MsgBox "ì•Œê³ ë¦¬ì¦˜ì„ ì„ íƒí•˜ì„¸ìš”.", vbExclamation, Me.Caption
         Exit Sub
     End If
-    If Not ReadRange(gammaValue, 0.1, 5#, "°¨¸¶", vGamma) Then Exit Sub
+    If Not ReadRange(gammaValue, 0.1, 5#, "ê°ë§ˆ", vGamma) Then Exit Sub
     If familyValue.ListIndex = 1 Then
-        If Not ReadRange(sigmaValue, 0.5, 85#, "Èå¸² ¹İ°æ", vSigma) Then Exit Sub
-        If Not ReadRange(strengthValue, 0#, 2#, "°­µµ", vStrength) Then Exit Sub
-        If Not ReadRange(floorValue, 0#, 1#, "ÃÖ¼Ò Â÷ÀÌ", vFloor) Then Exit Sub
+        If Not ReadRange(sigmaValue, 0.5, 85#, "íë¦¼ ë°˜ê²½", vSigma) Then Exit Sub
+        If Not ReadRange(strengthValue, 0#, 2#, "ê°•ë„", vStrength) Then Exit Sub
+        If Not ReadRange(floorValue, 0#, 1#, "ìµœì†Œ ì°¨ì´", vFloor) Then Exit Sub
         gSigma = vSigma
         gStrength = vStrength
         gFloor = vFloor
     ElseIf familyValue.ListIndex = 2 Then
-        If Not ReadRange(clipValue, 0.1, 10#, "´ëºñ Á¦ÇÑ", vClip) Then Exit Sub
+        If Not ReadRange(clipValue, 0.1, 10#, "ëŒ€ë¹„ ì œí•œ", vClip) Then Exit Sub
         gClip = vClip
     End If
     gFamily = familyValue.ListIndex

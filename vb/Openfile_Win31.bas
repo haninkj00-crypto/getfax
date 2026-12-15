@@ -1,15 +1,15 @@
 Attribute VB_Name = "Dialog_SelectFilePath_Win31"
-' À©µµ¿ì 3.1 ¹æ½Ä ÆÄÀÏ ¿­±â ´ëÈ­ »óÀÚ
+' ìœˆë„ìš° 3.1 ë°©ì‹ íŒŒì¼ ì—´ê¸° ëŒ€í™” ìƒì
 
 Option Explicit
 
-' ÇÃ·¡±× Á¤ÀÇ
+' í”Œë˜ê·¸ ì •ì˜
 Public Const OFN_ENABLEHOOK As Long = &H20
 Public Const OFN_PATHMUSTEXIST As Long = &H800
 Public Const OFN_FILEMUSTEXIST As Long = &H1000
 Public Const OFN_OVERWRITEPROMPT As Long = &H2
 
-' OPENFILENAMEA ±¸Á¶Ã¼ (±¸Çü Win31 ½ºÅ¸ÀÏ¿ë)
+' OPENFILENAMEA êµ¬ì¡°ì²´ (êµ¬í˜• Win31 ìŠ¤íƒ€ì¼ìš©)
 Public Type OPENFILENAME
     lStructSize       As Long
     hwndOwner         As Long
@@ -33,7 +33,7 @@ Public Type OPENFILENAME
     lpTemplateName    As String
 End Type
 
-' API ¼±¾ğ
+' API ì„ ì–¸
 Public Declare Function GetOpenFileNameA Lib "comdlg32.dll" (pOpenfilename As OPENFILENAME) As Long
 Public Declare Function GetSaveFileNameA Lib "comdlg32.dll" (pOpenfilename As OPENFILENAME) As Long
 Private Const GWL_WNDPROC As Long = -4
@@ -43,9 +43,9 @@ Private Declare Function SetWindowLongA Lib "user32.dll" (ByVal hWnd As Long, By
 Private Declare Function GetWindowLongA Lib "user32.dll" (ByVal hWnd As Long, ByVal nIndex As Long) As Long
 Private Declare Function DestroyWindow Lib "user32.dll" (ByVal hWnd As Long) As Long
 
-' ´õ¹Ì ÈÅ ÇÁ·Î½ÃÀú (¹İµå½Ã Ç¥ÁØ ¸ğµâ¿¡ ÀÖ¾î¾ß AddressOf Àü´Ş °¡´É)
+' ë”ë¯¸ í›… í”„ë¡œì‹œì € (ë°˜ë“œì‹œ í‘œì¤€ ëª¨ë“ˆì— ìˆì–´ì•¼ AddressOf ì „ë‹¬ ê°€ëŠ¥)
 Public Function DummyHookProc(ByVal hdlg As Long, ByVal uiMsg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
-    ' ±âº» Ã³¸®¸¦ À§ÇØ 0 ¹İÈ¯ (ÆÄÀÌ½ãÀÇ dummy_hook°ú µ¿ÀÏ)
+    ' ê¸°ë³¸ ì²˜ë¦¬ë¥¼ ìœ„í•´ 0 ë°˜í™˜ (íŒŒì´ì¬ì˜ dummy_hookê³¼ ë™ì¼)
     DummyHookProc = 0
 End Function
 Public Function GetDummyHookPointer() As Long
@@ -53,8 +53,8 @@ Public Function GetDummyHookPointer() As Long
     Dim oldProc As Long
     Dim hookProc As Long
 
-    ' VB5 AddressOf´Â API È£Ãâ ÀÎÀÚ·Î¸¸ ³Ñ±æ ¼ö ÀÖÀ¸¹Ç·Î,
-    ' ÀÓ½Ã ¼û±è Ã¢ÀÇ WndProc ½½·ÔÀ» ÀÌ¿ëÇØ Äİ¹é Æ÷ÀÎÅÍ °ªÀ» ¾ò½À´Ï´Ù.
+    ' VB5 AddressOfëŠ” API í˜¸ì¶œ ì¸ìë¡œë§Œ ë„˜ê¸¸ ìˆ˜ ìˆìœ¼ë¯€ë¡œ,
+    ' ì„ì‹œ ìˆ¨ê¹€ ì°½ì˜ WndProc ìŠ¬ë¡¯ì„ ì´ìš©í•´ ì½œë°± í¬ì¸í„° ê°’ì„ ì–»ìŠµë‹ˆë‹¤.
     hWndTemp = CreateWindowExA(0, "STATIC", vbNullString, 0, _
                                0, 0, 0, 0, 0, 0, App.hInstance, 0)
     If hWndTemp = 0 Then Exit Function

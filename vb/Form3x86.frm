@@ -2,7 +2,7 @@ VERSION 5.00
 Object = "{6B7E6392-850A-101B-AFC0-4210102A8DA7}#1.3#0"; "COMCTL32.OCX"
 Begin VB.Form frmProgress 
    BorderStyle     =   3  'Fixed Dialog
-   Caption         =   "º¯È¯ Áß"
+   Caption         =   "ë³€í™˜ ì¤‘"
    ClientHeight    =   2700
    ClientLeft      =   45
    ClientTop       =   330
@@ -30,7 +30,7 @@ Begin VB.Form frmProgress
    End
    Begin VB.CommandButton cmdCancel 
       Cancel          =   -1  'True
-      Caption         =   "Ãë¼Ò"
+      Caption         =   "ì·¨ì†Œ"
       Height          =   375
       Left            =   3840
       TabIndex        =   0
@@ -38,7 +38,7 @@ Begin VB.Form frmProgress
       Width           =   1320
    End
    Begin VB.Label lblTime 
-      Caption         =   "°æ°ú 00:00   ³²Àº ½Ã°£ °è»ê Áß"
+      Caption         =   "ê²½ê³¼ 00:00   ë‚¨ì€ ì‹œê°„ ê³„ì‚° ì¤‘"
       Height          =   255
       Left            =   240
       TabIndex        =   4
@@ -55,7 +55,7 @@ Begin VB.Form frmProgress
       Width           =   4920
    End
    Begin VB.Label lblDetail 
-      Caption         =   "ÀÌ¹ÌÁö ÁØºñ Áß"
+      Caption         =   "ì´ë¯¸ì§€ ì¤€ë¹„ ì¤‘"
       Height          =   255
       Left            =   240
       TabIndex        =   2
@@ -63,7 +63,7 @@ Begin VB.Form frmProgress
       Width           =   4920
    End
    Begin VB.Label lblPage 
-      Caption         =   "ÆäÀÌÁö"
+      Caption         =   "í˜ì´ì§€"
       Height          =   255
       Left            =   240
       TabIndex        =   1
@@ -77,11 +77,11 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 Option Explicit
-' º¯È¯ ÀÛ¾÷À» ÀÌ ¸ğ´Ş Ã¢ÀÌ Á÷Á¢ ¼öÇàÇÕ´Ï´Ù.
-' ÆäÀÌÁö¸¶´Ù º¯È¯±â(fax_engine_test)¸¦ º°µµ ÇÁ·Î¼¼½º·Î ½ÇÇàÇÏ°í, º¯È¯±â°¡ --progress ÆÄÀÏ¿¡
-' µ¤¾î¾²´Â "ÈÄº¸ ¼ö / °èÈ¹ ¼ö / ¿¹»ó ÃÑ¼ö" ÇÑ ÁÙÀ» ÀĞ¾î ÁøÇà ¸·´ë¿Í ³²Àº ½Ã°£À» °»½ÅÇÕ´Ï´Ù.
-' Ãë¼ÒÇÏ¸é º¯È¯±â ÇÁ·Î¼¼½º¸¦ Áï½Ã Á¾·áÇÏ°í ÀÓ½Ã ÆÄÀÏÀ» Áö¿ó´Ï´Ù.
-' VB5´Â Declare¿¡¼­ ¾²´Â »ç¿ëÀÚ Á¤ÀÇ Çü½ÄÀ» ¸ÕÀú ¼±¾ğÇØ¾ß ÇÕ´Ï´Ù.
+' ë³€í™˜ ì‘ì—…ì„ ì´ ëª¨ë‹¬ ì°½ì´ ì§ì ‘ ìˆ˜í–‰í•©ë‹ˆë‹¤.
+' í˜ì´ì§€ë§ˆë‹¤ ë³€í™˜ê¸°(fax_engine_test)ë¥¼ ë³„ë„ í”„ë¡œì„¸ìŠ¤ë¡œ ì‹¤í–‰í•˜ê³ , ë³€í™˜ê¸°ê°€ --progress íŒŒì¼ì—
+' ë®ì–´ì“°ëŠ” "í›„ë³´ ìˆ˜ / ê³„íš ìˆ˜ / ì˜ˆìƒ ì´ìˆ˜" í•œ ì¤„ì„ ì½ì–´ ì§„í–‰ ë§‰ëŒ€ì™€ ë‚¨ì€ ì‹œê°„ì„ ê°±ì‹ í•©ë‹ˆë‹¤.
+' ì·¨ì†Œí•˜ë©´ ë³€í™˜ê¸° í”„ë¡œì„¸ìŠ¤ë¥¼ ì¦‰ì‹œ ì¢…ë£Œí•˜ê³  ì„ì‹œ íŒŒì¼ì„ ì§€ì›ë‹ˆë‹¤.
+' VB5ëŠ” Declareì—ì„œ ì“°ëŠ” ì‚¬ìš©ì ì •ì˜ í˜•ì‹ì„ ë¨¼ì € ì„ ì–¸í•´ì•¼ í•©ë‹ˆë‹¤.
 Private Type STARTUPINFO
     cb As Long
     lpReserved As String
@@ -121,7 +121,7 @@ Private Const MOVEFILE_REPLACE_EXISTING As Long = 1
 Private Const MOVEFILE_COPY_ALLOWED As Long = 2
 Private Const CREATE_NO_WINDOW As Long = &H8000000
 Private Const STARTF_USESHOWWINDOW As Long = 1
-Private Const PROGRESS_RECORD As Long = 34   ' º¯È¯±â°¡ ¾²´Â °íÁ¤ ±æÀÌ ÇÑ ÁÙ(CRLF Æ÷ÇÔ)
+Private Const PROGRESS_RECORD As Long = 34   ' ë³€í™˜ê¸°ê°€ ì“°ëŠ” ê³ ì • ê¸¸ì´ í•œ ì¤„(CRLF í¬í•¨)
 Private Const RUN_OK As Long = 0
 Private Const RUN_FAILED As Long = 1
 Private Const RUN_CANCELLED As Long = 2
@@ -142,7 +142,7 @@ Private mOverall As Double
 Private mLastTimeUpdate As Long
 Private mFailText As String
 
-' º¯È¯ÇÒ ³»¿ëÀ» Á¤ÇÏ°í, È£ÃâÇÑ ÂÊ¿¡¼­ Show vbModal·Î ¶ç¿ó´Ï´Ù.
+' ë³€í™˜í•  ë‚´ìš©ì„ ì •í•˜ê³ , í˜¸ì¶œí•œ ìª½ì—ì„œ Show vbModalë¡œ ë„ì›ë‹ˆë‹¤.
 Public Sub Setup(ByVal sourceFile As String, ByVal outputFile As String, _
                  ByVal mode As String, ByVal firstPage As Long, ByVal lastPage As Long)
     mSource = sourceFile
@@ -162,12 +162,12 @@ Private Sub Form_Load()
     gJobCancelled = False
     gJobMessage = ""
     lblPage.Caption = ""
-    lblDetail.Caption = "ÀÌ¹ÌÁö ÁØºñ Áß"
-    lblTime.Caption = "°æ°ú 00:00   ³²Àº ½Ã°£ °è»ê Áß"
+    lblDetail.Caption = "ì´ë¯¸ì§€ ì¤€ë¹„ ì¤‘"
+    lblTime.Caption = "ê²½ê³¼ 00:00   ë‚¨ì€ ì‹œê°„ ê³„ì‚° ì¤‘"
     DrawBar 0
 End Sub
 
-' Ã¢ÀÌ Ã³À½ È­¸é¿¡ ³ªÅ¸³­ µÚ ÀÛ¾÷À» ½ÃÀÛÇÕ´Ï´Ù. (¸ğ´Ş Ã¢ÀÌ¹Ç·Î È£ÃâÇÑ ÂÊÀº ±×µ¿¾È ´ë±â)
+' ì°½ì´ ì²˜ìŒ í™”ë©´ì— ë‚˜íƒ€ë‚œ ë’¤ ì‘ì—…ì„ ì‹œì‘í•©ë‹ˆë‹¤. (ëª¨ë‹¬ ì°½ì´ë¯€ë¡œ í˜¸ì¶œí•œ ìª½ì€ ê·¸ë™ì•ˆ ëŒ€ê¸°)
 Private Sub Form_Activate()
     If mStarted Then Exit Sub
     mStarted = True
@@ -180,7 +180,7 @@ Private Sub cmdCancel_Click()
 End Sub
 
 Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
-    ' ÀÛ¾÷ Áß¿¡´Â Ã¢À» ´İ´Â ´ë½Å Ãë¼Ò·Î Ã³¸®ÇÕ´Ï´Ù.
+    ' ì‘ì—… ì¤‘ì—ëŠ” ì°½ì„ ë‹«ëŠ” ëŒ€ì‹  ì·¨ì†Œë¡œ ì²˜ë¦¬í•©ë‹ˆë‹¤.
     If mRunning Then
         Cancel = 1
         RequestCancel
@@ -190,7 +190,7 @@ End Sub
 Private Sub RequestCancel()
     mCancel = True
     cmdCancel.Enabled = False
-    cmdCancel.Caption = "Ãë¼Ò Áß"
+    cmdCancel.Caption = "ì·¨ì†Œ ì¤‘"
 End Sub
 
 Private Sub RunJob()
@@ -208,18 +208,23 @@ Private Sub RunJob()
     For pageIndex = mFirstPage To mLastPage
         mPagesDone = pageIndex - mFirstPage
         mPageFraction = 0
-        lblPage.Caption = "ÆäÀÌÁö " & CStr(mPagesDone + 1) & " / " & CStr(total) & _
-                          "  (¿øº» " & CStr(pageIndex) & "ÂÊ)"
-        lblDetail.Caption = "ÀÌ¹ÌÁö ÁØºñ Áß"
+        lblPage.Caption = "í˜ì´ì§€ " & CStr(mPagesDone + 1) & " / " & CStr(total) & _
+                          "  (ì›ë³¸ " & CStr(pageIndex) & "ìª½)"
+        lblDetail.Caption = "ì´ë¯¸ì§€ ì¤€ë¹„ ì¤‘"
         UpdateBar total
         prefix = MakeTempPrefix(pageIndex)
         dest = PageOutputName(mOutput, pageIndex, mFirstPage, mLastPage)
         result = RunBackend(prefix, pageIndex - 1, total)
         If result = RUN_OK Then
-            generated = prefix & "_best_g3.tif"
+            EnsureOutputDefaults
+            If gOutputContainer = "raw" Then
+                generated = prefix & IIf(gOutputCodec = "g4", "_best.g4", "_best.g3")
+            Else
+                generated = prefix & IIf(gOutputCodec = "g4", "_best_g4.tif", "_best_g3.tif")
+            End If
             If MoveFileExA(generated, dest, MOVEFILE_REPLACE_EXISTING Or MOVEFILE_COPY_ALLOWED) = 0 Then
                 result = RUN_FAILED
-                mFailText = "ÆäÀÌÁö " & CStr(pageIndex) & " °á°ú¸¦ ÀúÀåÇÏÁö ¸øÇß½À´Ï´Ù: " & dest
+                mFailText = "í˜ì´ì§€ " & CStr(pageIndex) & " ê²°ê³¼ë¥¼ ì €ì¥í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: " & dest
             Else
                 saved = saved + 1
             End If
@@ -230,8 +235,8 @@ Private Sub RunJob()
     mRunning = False
     If result = RUN_CANCELLED Then
         gJobCancelled = True
-        gJobMessage = "º¯È¯À» Ãë¼ÒÇß½À´Ï´Ù."
-        If saved > 0 Then gJobMessage = gJobMessage & vbCrLf & "Ãë¼Ò Àü±îÁö " & CStr(saved) & "ÂÊÀº ÀúÀåµÇ¾ú½À´Ï´Ù."
+        gJobMessage = "ë³€í™˜ì„ ì·¨ì†Œí–ˆìŠµë‹ˆë‹¤."
+        If saved > 0 Then gJobMessage = gJobMessage & vbCrLf & "ì·¨ì†Œ ì „ê¹Œì§€ " & CStr(saved) & "ìª½ì€ ì €ì¥ë˜ì—ˆìŠµë‹ˆë‹¤."
     ElseIf result = RUN_FAILED Then
         gJobMessage = mFailText
     Else
@@ -239,7 +244,7 @@ Private Sub RunJob()
     End If
 End Sub
 
-' º¯È¯±â¸¦ ÇÑ ¹ø ½ÇÇàÇÏ°í ³¡³¯ ¶§±îÁö ÁøÇà »óÅÂ¸¦ °»½ÅÇÕ´Ï´Ù.
+' ë³€í™˜ê¸°ë¥¼ í•œ ë²ˆ ì‹¤í–‰í•˜ê³  ëë‚  ë•Œê¹Œì§€ ì§„í–‰ ìƒíƒœë¥¼ ê°±ì‹ í•©ë‹ˆë‹¤.
 Private Function RunBackend(ByVal outputPrefix As String, ByVal pageIndex As Long, _
                             ByVal totalPages As Long) As Long
     Dim exe As String
@@ -252,19 +257,27 @@ Private Function RunBackend(ByVal outputPrefix As String, ByVal pageIndex As Lon
     RunBackend = RUN_FAILED
     exe = App.path & "\faxeng32.exe"
     Rem If Len(Dir$(exe)) = 0 Then exe = App.path & "\..\build\msvc_c89\fax_engine_test.exe"
-    Rem ¹èÆ÷¿ë¿¡´Â ÇÊ¿ä¾ø½À´Ï´Ù. exe = AbsolutePath(exe)
+    Rem ë°°í¬ìš©ì—ëŠ” í•„ìš”ì—†ìŠµë‹ˆë‹¤. exe = AbsolutePath(exe)
     If Len(Dir$(exe)) = 0 Then
-        mFailText = "¹é¿£µå ½ÇÇà ÆÄÀÏÀ» Ã£À» ¼ö ¾ø½À´Ï´Ù. ÇÁ·Î±×·¥À» ´Ù½Ã ¼³Ä¡ÇØº¸¼¼¿ä." & vbCrLf & "°æ·Î: " & exe
+        mFailText = "ë°±ì—”ë“œ ì‹¤í–‰ íŒŒì¼ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤. í”„ë¡œê·¸ë¨ì„ ë‹¤ì‹œ ì„¤ì¹˜í•´ë³´ì„¸ìš”." & vbCrLf & "ê²½ë¡œ: " & exe
         Exit Function
     End If
     progressFile = outputPrefix & "_progress.txt"
-    cmd = QuoteArg(exe) & " " & QuoteArg(mSource) & " " & QuoteArg(outputPrefix) & " " & _
-          mMode & " " & CStr(pageIndex) & " --progress " & QuoteArg(progressFile) & mOptionArgs
+    Dim jobFile As String
+    Dim jf As Integer
+    jobFile = outputPrefix & "_job.txt"
+    On Error GoTo JobWriteError
+    jf = FreeFile
+    Open jobFile For Output As #jf
+    Print #jf, BuildJobContent(mSource, outputPrefix, mMode, pageIndex, progressFile);
+    Close #jf
+    On Error GoTo 0
+    cmd = QuoteArg(exe) & " --job " & QuoteArg(jobFile)
     si.cb = Len(si)
     si.dwFlags = STARTF_USESHOWWINDOW
     si.wShowWindow = 0
     If CreateProcessA(exe, cmd, 0, 0, 0, CREATE_NO_WINDOW, 0, App.path, si, pi) = 0 Then
-        mFailText = "¹é¿£µå ÇÁ·Î¼¼½º¸¦ ½ÃÀÛÇÒ ¼ö ¾ø½À´Ï´Ù." & vbCrLf & "API ½ÇÆĞ ÄÚµå: " & CStr(Err.LastDllError)
+        mFailText = "ë°±ì—”ë“œ í”„ë¡œì„¸ìŠ¤ë¥¼ ì‹œì‘í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤." & vbCrLf & "API ì‹¤íŒ¨ ì½”ë“œ: " & CStr(Err.LastDllError)
         Exit Function
     End If
     CloseHandle pi.hThread
@@ -291,34 +304,39 @@ Private Function RunBackend(ByVal outputPrefix As String, ByVal pageIndex As Lon
         If exitCode = 0 Then
             RunBackend = RUN_OK
         Else
-            mFailText = "ÆäÀÌÁö " & CStr(pageIndex + 1) & " º¯È¯ ½ÇÆĞ: " & ExitCodeText(exitCode)
+            mFailText = "í˜ì´ì§€ " & CStr(pageIndex + 1) & " ë³€í™˜ ì‹¤íŒ¨: " & ExitCodeText(exitCode)
         End If
     Else
-        mFailText = "¹é¿£µåÀÇ Á¾·á ÄÚµå¸¦ ÀĞÁö ¸øÇß½À´Ï´Ù."
+        mFailText = "ë°±ì—”ë“œì˜ ì¢…ë£Œ ì½”ë“œë¥¼ ì½ì§€ ëª»í–ˆìŠµë‹ˆë‹¤."
     End If
     CloseHandle pi.hProcess
+    Exit Function
+JobWriteError:
+    On Error Resume Next
+    Close #jf
+    mFailText = "ì‘ì—… ì„¤ì • íŒŒì¼ì„ ë§Œë“¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤."
 End Function
 
 Private Function ExitCodeText(ByVal code As Long) As String
     Select Case code
         Case 2
-            ExitCodeText = "¿É¼Ç ¶Ç´Â °ªÀÌ ¿Ã¹Ù¸£Áö ¾Ê½À´Ï´Ù. (Á¾·á ÄÚµå 2)"
+            ExitCodeText = "ì˜µì…˜ ë˜ëŠ” ê°’ì´ ì˜¬ë°”ë¥´ì§€ ì•ŠìŠµë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ 2)"
         Case 3
-            ExitCodeText = "ÀÔ·Â ÀÌ¹ÌÁö¸¦ ÀĞÁö ¸øÇß½À´Ï´Ù. Çü½ÄÀÌ³ª ÆäÀÌÁö ¹øÈ£¸¦ È®ÀÎÇÏ¼¼¿ä. (Á¾·á ÄÚµå 3)"
+            ExitCodeText = "ì…ë ¥ ì´ë¯¸ì§€ë¥¼ ì½ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. í˜•ì‹ì´ë‚˜ í˜ì´ì§€ ë²ˆí˜¸ë¥¼ í™•ì¸í•˜ì„¸ìš”. (ì¢…ë£Œ ì½”ë“œ 3)"
         Case 4
-            ExitCodeText = "¸Ş¸ğ¸®°¡ ºÎÁ·ÇÕ´Ï´Ù. (Á¾·á ÄÚµå 4)"
+            ExitCodeText = "ë©”ëª¨ë¦¬ê°€ ë¶€ì¡±í•©ë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ 4)"
         Case 5, 7, 8, 10
-            ExitCodeText = "ÀÓ½Ã Ãâ·Â ÆÄÀÏÀ» ¸¸µé ¼ö ¾ø½À´Ï´Ù. (Á¾·á ÄÚµå " & CStr(code) & ")"
+            ExitCodeText = "ì„ì‹œ ì¶œë ¥ íŒŒì¼ì„ ë§Œë“¤ ìˆ˜ ì—†ìŠµë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ " & CStr(code) & ")"
         Case 6
-            ExitCodeText = "º¯È¯ ¿£Áø ¿À·ùÀÔ´Ï´Ù. (Á¾·á ÄÚµå 6)"
+            ExitCodeText = "ë³€í™˜ ì—”ì§„ ì˜¤ë¥˜ì…ë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ 6)"
         Case 9
-            ExitCodeText = "G3 TIFF ÀÎÄÚµù ¿À·ùÀÔ´Ï´Ù. (Á¾·á ÄÚµå 9)"
+            ExitCodeText = "G3 TIFF ì¸ì½”ë”© ì˜¤ë¥˜ì…ë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ 9)"
         Case Else
-            ExitCodeText = "¾Ë ¼ö ¾ø´Â ¿À·ùÀÔ´Ï´Ù. (Á¾·á ÄÚµå " & CStr(code) & ")"
+            ExitCodeText = "ì•Œ ìˆ˜ ì—†ëŠ” ì˜¤ë¥˜ì…ë‹ˆë‹¤. (ì¢…ë£Œ ì½”ë“œ " & CStr(code) & ")"
     End Select
 End Function
 
-' º¯È¯±â°¡ Á¦ÀÚ¸®¿¡¼­ µ¤¾î¾²´Â "EEEEEEEEEE PPPPPPPPPP TTTTTTTTTT" ÇÑ ÁÙÀ» ÀĞ½À´Ï´Ù.
+' ë³€í™˜ê¸°ê°€ ì œìë¦¬ì—ì„œ ë®ì–´ì“°ëŠ” "EEEEEEEEEE PPPPPPPPPP TTTTTTTTTT" í•œ ì¤„ì„ ì½ìŠµë‹ˆë‹¤.
 Private Sub ReadProgress(ByVal path As String)
     Dim f As Integer
     Dim buf As String
@@ -343,9 +361,9 @@ Private Sub ReadProgress(ByVal path As String)
     If estimated < 1 Then Exit Sub
     frac = evaluated / estimated
     If frac > 0.99 Then frac = 0.99
-    ' ÀûÀÀÇü Å½»öÀº Á¤Á¦ ´Ü°è°¡ Ãß°¡µÇ¸é ¿¹»ó ÃÑ¼ö°¡ ´Ã¾î³ª¹Ç·Î, ¸·´ë°¡ µÚ·Î °¡Áö ¾Ê°Ô ÇÕ´Ï´Ù.
+    ' ì ì‘í˜• íƒìƒ‰ì€ ì •ì œ ë‹¨ê³„ê°€ ì¶”ê°€ë˜ë©´ ì˜ˆìƒ ì´ìˆ˜ê°€ ëŠ˜ì–´ë‚˜ë¯€ë¡œ, ë§‰ëŒ€ê°€ ë’¤ë¡œ ê°€ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
     If frac > mPageFraction Then mPageFraction = frac
-    lblDetail.Caption = "ÈÄº¸ Å½»ö " & CStr(evaluated) & " / ¾à " & CStr(estimated)
+    lblDetail.Caption = "í›„ë³´ íƒìƒ‰ " & CStr(evaluated) & " / ì•½ " & CStr(estimated)
 End Sub
 
 Private Sub UpdateBar(ByVal totalPages As Long)
@@ -363,15 +381,15 @@ Private Sub UpdateBar(ByVal totalPages As Long)
         elapsed = 0
     End If
     On Error GoTo 0
-    ' ½Ã°£ Ç¥½Ã´Â 0.5ÃÊ ÀÌ»ó °£°İÀ¸·Î¸¸ ¹Ù²ã ¼ıÀÚ°¡ ¶³¸®Áö ¾Ê°Ô ÇÕ´Ï´Ù.
+    ' ì‹œê°„ í‘œì‹œëŠ” 0.5ì´ˆ ì´ìƒ ê°„ê²©ìœ¼ë¡œë§Œ ë°”ê¿” ìˆ«ìê°€ ë–¨ë¦¬ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
     If elapsed - mLastTimeUpdate < 500 And mLastTimeUpdate > 0 Then Exit Sub
     mLastTimeUpdate = elapsed
     If mOverall >= 0.02 And elapsed >= 1500 Then
         remaining = (elapsed / 1000#) * (1# - mOverall) / mOverall
-        lblTime.Caption = "°æ°ú " & FormatSeconds(elapsed / 1000#) & _
-                          "   ³²Àº ½Ã°£ ¾à " & FormatSeconds(remaining)
+        lblTime.Caption = "ê²½ê³¼ " & FormatSeconds(elapsed / 1000#) & _
+                          "   ë‚¨ì€ ì‹œê°„ ì•½ " & FormatSeconds(remaining)
     Else
-        lblTime.Caption = "°æ°ú " & FormatSeconds(elapsed / 1000#) & "   ³²Àº ½Ã°£ °è»ê Áß"
+        lblTime.Caption = "ê²½ê³¼ " & FormatSeconds(elapsed / 1000#) & "   ë‚¨ì€ ì‹œê°„ ê³„ì‚° ì¤‘"
     End If
 End Sub
 
@@ -410,14 +428,18 @@ Private Function MakeTempPrefix(ByVal pageNumber As Long) As String
     MakeTempPrefix = buffer & "faxgui_" & Hex$(GetTickCount()) & "_" & CStr(pageNumber)
 End Function
 
-' º¯È¯±âÀÇ Áß°£ CSV/PGM/JSON/ÁøÇà ÆÄÀÏ µî ÀÓ½Ã »êÃâ¹°À» Áö¿ó´Ï´Ù.
+' ë³€í™˜ê¸°ì˜ ì¤‘ê°„ CSV/PGM/JSON/ì§„í–‰ íŒŒì¼ ë“± ì„ì‹œ ì‚°ì¶œë¬¼ì„ ì§€ì›ë‹ˆë‹¤.
 Private Sub DeleteBackendTemps(ByVal prefix As String)
     On Error Resume Next
     Kill prefix & "_best_g3.tif"
+    Kill prefix & "_best_g4.tif"
+    Kill prefix & "_best.g3"
+    Kill prefix & "_best.g4"
     Kill prefix & "_best.pgm"
     Kill prefix & "_best_params.json"
     Kill prefix & "_metrics.csv"
     Kill prefix & "_progress.txt"
+    Kill prefix & "_job.txt"
 End Sub
 
 Private Function QuoteArg(ByVal value As String) As String

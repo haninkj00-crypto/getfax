@@ -1,24 +1,24 @@
-[Setup]
-; ÇÁ·Î±×·¥ ±âº» Á¤º¸ (.vbp ±âÁØ)
+ï»¿[Setup]
+; í”„ë¡œê·¸ë¨ ê¸°ë³¸ ì •ë³´ (.vbp ê¸°ì¤€)
 AppName=getfax
-AppVersion=0.9.9
-AppPublisher=Fax C Portable Engine
-AppComments=º¹ÀâÇÑ ÄÃ·¯¿Í ¹«´Ì°¡ ÀÖ´Â ¹®¼­¸¦ ÃÖ´ëÇÑ º¸Á¸ÇÏ¿© ÆÑ½º¿ë ÀÌ¹ÌÁö·Î ¸¸µì´Ï´Ù.
+AppVersion=1.0.0
+AppPublisher=ì´ë„ì›
+AppComments=ë³µì¡í•œ ì»¬ëŸ¬ì™€ ë¬´ëŠ¬ê°€ ìˆëŠ” ë¬¸ì„œë¥¼ ìµœëŒ€í•œ ë³´ì¡´í•˜ì—¬ íŒ©ìŠ¤ìš© ì´ë¯¸ì§€ë¡œ ë§Œë“­ë‹ˆë‹¤.
 DefaultDirName={autopf}\getfax
 DefaultGroupName=getfax
 
-; °íÀü UI ½ºÅ¸ÀÏ °­Á¦ Àû¿ë (¿ŞÂÊ ÆÄ¶õ ¹è³Ê ¸¶¹ı»ç)
+; ê³ ì „ UI ìŠ¤íƒ€ì¼ ê°•ì œ ì ìš© (ì™¼ìª½ íŒŒë€ ë°°ë„ˆ ë§ˆë²•ì‚¬)
 WizardStyle=classic
 Compression=lzma2
 SolidCompression=yes
 OutputDir=Output
-OutputBaseFilename=getfax_Setup_v0.9.9
+OutputBaseFilename=getfax_Setup_v1.0.0
 
-; [ÇÙ½É] 64ºñÆ® OS¿¡¼­´Â 64ºñÆ® ¸ğµå·Î µ¿ÀÛÇÏµÇ, ¼³Ä¡ ÆÄÀÏ ÀÚÃ¼´Â 32ºñÆ® OS¿¡¼­µµ ÄÑÁöµµ·Ï ¼³Á¤
+; 64ë¹„íŠ¸ OSì—ì„œëŠ” 64ë¹„íŠ¸ ëª¨ë“œë¡œ ë™ì‘í•˜ë˜, 32ë¹„íŠ¸ OSì—ì„œë„ ì„¤ì¹˜ ê°€ëŠ¥
 ArchitecturesAllowed=x86 x64
 ArchitecturesInstallIn64BitMode=x64
 
-; ÇÑ±¹¾î ´Üµ¶ ¸ğµå
+; í•œêµ­ì–´ ë‹¨ë… ëª¨ë“œ
 LanguageDetectionMethod=none
 ShowLanguageDialog=no
 
@@ -26,45 +26,39 @@ ShowLanguageDialog=no
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [Files]
-; 1. VB5 ·±Å¸ÀÓ ¹× °ø¿ë ÄÁÆ®·Ñ (OS ºñÆ® ¹«°üÇÏ°Ô Ç×»ó È®ÀÎ ÈÄ ½Ã½ºÅÛ Æú´õ ¼³Ä¡ ¹× ·¹Áö½ºÆ®¸® µî·Ï)
+; 1. VB5 ëŸ°íƒ€ì„ ë° ê³µìš© ì»¨íŠ¸ë¡¤
 Source: "MSVBVM50.DLL"; DestDir: "{sys}"; Flags: restartreplace sharedfile regserver 32bit
 Source: "comctl32.ocx"; DestDir: "{sys}"; Flags: restartreplace sharedfile regserver 32bit
 
-; 2. 64ºñÆ® Àü¿ë ÆÄÀÏ ¹× µğ¹ö±× ½Éº¼ (64ºñÆ® OSÀÏ ¶§¸¸ º¹»ç)
-Source: "getfax_x64.exe"; DestDir: "{app}"; Check: Is64BitInstallMode; Flags: ignoreversion
-Source: "getfax_x64.pdb"; DestDir: "{app}"; Check: Is64BitInstallMode; Flags: ignoreversion
-Source: "faxeng64.exe"; DestDir: "{app}"; Check: Is64BitInstallMode; Flags: ignoreversion
+; 2. ë‹¨ì¼ VB5 í”„ë¡ íŠ¸ì—”ë“œ ë° PDB
+Source: "getfax100.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "getfax100.pdb"; DestDir: "{app}"; Flags: ignoreversion
 
-; 3. 32ºñÆ® Àü¿ë ÆÄÀÏ ¹× µğ¹ö±× ½Éº¼ (32ºñÆ® OSÀÏ ¶§¸¸ º¹»ç)
-Source: "getfax_x86.exe"; DestDir: "{app}"; Check: not Is64BitInstallMode; Flags: ignoreversion
-Source: "getfax_x86.pdb"; DestDir: "{app}"; Check: not Is64BitInstallMode; Flags: ignoreversion
-Source: "faxeng32.exe"; DestDir: "{app}"; Check: not Is64BitInstallMode; Flags: ignoreversion
+; 3. ë°±ì—”ë“œ ì—”ì§„ 3ì¢… ë° PDB (ì‹¤í–‰ ì‹œ getfax.exeê°€ OS/AVX2 ê°ì§€ í›„ ìë™ ì„ íƒ)
+Source: "faxeng32.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "faxeng32.pdb"; DestDir: "{app}"; Flags: ignoreversion
+Source: "faxeng64.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "faxeng64.pdb"; DestDir: "{app}"; Flags: ignoreversion
+Source: "faxeng64_avx2.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "faxeng64_avx2.pdb"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
-; ==========================================
-; [64ºñÆ® OS¿ë Å½»ö±â ·¹Áö½ºÆ®¸® µî·Ï]
-; ==========================================
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: ""; ValueData: "ÆÑ½º º¯È¯ ¼³Á¤ ¿­±â..."; Flags: uninsdeletekey; Check: Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax_x64.exe"""; Check: Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI\command"; ValueType: string; ValueName: ""; ValueData: """{app}\getfax_x64.exe"" ""%1"""; Check: Is64BitInstallMode
+; íƒìƒ‰ê¸° ìš°í´ë¦­: GUI ì‹¤í–‰ (32/64ë¹„íŠ¸ ê³µí†µ)
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: ""; ValueData: "íŒ©ìŠ¤ ë³€í™˜ ì„¤ì • ì—´ê¸°..."; Flags: uninsdeletekey
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax100.exe"""
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI\command"; ValueType: string; ValueName: ""; ValueData: """{app}\getfax100.exe"" ""%1"""
 
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: ""; ValueData: "¿©±â¿¡ ÆÑ½º TIFF·Î ÀÚµ¿ º¯È¯"; Flags: uninsdeletekey; Check: Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax_x64.exe"""; Check: Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto\command"; ValueType: string; ValueName: ""; ValueData: """{app}\faxeng64.exe"" ""%1"" ""%1"" apply 1"; Check: Is64BitInstallMode
-
-; ==========================================
-; [32ºñÆ® OS¿ë Å½»ö±â ·¹Áö½ºÆ®¸® µî·Ï]
-; ==========================================
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: ""; ValueData: "ÆÑ½º º¯È¯ ¼³Á¤ ¿­±â..."; Flags: uninsdeletekey; Check: not Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax_x86.exe"""; Check: not Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertGUI\command"; ValueType: string; ValueName: ""; ValueData: """{app}\getfax_x86.exe"" ""%1"""; Check: not Is64BitInstallMode
-
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: ""; ValueData: "¿©±â¿¡ ÆÑ½º TIFF·Î ÀÚµ¿ º¯È¯"; Flags: uninsdeletekey; Check: not Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax_x86.exe"""; Check: not Is64BitInstallMode
-Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto\command"; ValueType: string; ValueName: ""; ValueData: """{app}\faxeng32.exe"" ""%1"" ""%1"" apply 1"; Check: not Is64BitInstallMode
+; íƒìƒ‰ê¸° ìš°í´ë¦­: ë°±ì—”ë“œ ì§ì ‘ ìë™ ë³€í™˜ (64ë¹„íŠ¸ OSëŠ” ë²”ìš© SSE2, 32ë¹„íŠ¸ OSëŠ” 32ë¹„íŠ¸ í˜¸ì¶œ)
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: ""; ValueData: "ì—¬ê¸°ì— íŒ©ìŠ¤ TIFFë¡œ ìë™ ë³€í™˜"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\getfax100.exe"""
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto\command"; ValueType: string; ValueName: ""; ValueData: """{app}\faxeng64.exe"" ""%1"" ""%1"" adaptive 0"; Check: Is64BitInstallMode
+Root: HKCR; Subkey: "SystemFileAssociations\image\shell\FaxConvertAuto\command"; ValueType: string; ValueName: ""; ValueData: """{app}\faxeng32.exe"" ""%1"" ""%1"" adaptive 0"; Check: not Is64BitInstallMode
 
 [Icons]
-; ¹ÙÅÁÈ­¸é/½ÃÀÛ ¸Ş´º ´ÜÃà¾ÆÀÌÄÜ (¾ÆÅ°ÅØÃ³º°·Î ´Ù¸£°Ô ¿¬°á)
-Name: "{group}\getfax"; Filename: "{app}\getfax_x64.exe"; Check: Is64BitInstallMode
-Name: "{group}\getfax"; Filename: "{app}\getfax_x86.exe"; Check: not Is64BitInstallMode
-Name: "{group}\ÇÁ·Î±×·¥ Á¦°Å"; Filename: "{uninstallexe}"
+Name: "{group}\getfax"; Filename: "{app}\getfax100.exe"
+Name: "{group}\í”„ë¡œê·¸ë¨ ì œê±°"; Filename: "{uninstallexe}"
+[InstallDelete]
+Type: files; Name: "{app}\getfax_x64.exe"
+Type: files; Name: "{app}\getfax_x64.pdb"
+Type: files; Name: "{app}\getfax_x86.exe"
+Type: files; Name: "{app}\getfax_x86.pdb"

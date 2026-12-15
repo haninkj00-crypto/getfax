@@ -6,6 +6,24 @@
 #include "fax_default_params.h"
 #include "fax_thread.h"
 
+#define FAX_STANDARD_WIDTH 1728UL
+
+typedef enum fax_output_codec {
+    FAX_CODEC_G3 = 0,
+    FAX_CODEC_G4 = 1
+} fax_output_codec;
+
+typedef enum fax_output_container {
+    FAX_CONTAINER_TIFF = 0,
+    FAX_CONTAINER_RAW = 1
+} fax_output_container;
+
+typedef enum fax_res_preset {
+    FAX_RES_NORMAL = 0,
+    FAX_RES_FINE = 1,
+    FAX_RES_SFINE = 2
+} fax_res_preset;
+
 static int write_pgm(const char *path, const fax_u8 *pixels,
                      fax_index width, fax_index height)
 {
@@ -119,7 +137,18 @@ typedef struct run_options {
     int has_floor;    double floor_value;
     int has_clip;     double clip;
     int has_threads;  unsigned int threads;   /* 0 = automatic */
-    const char *progress_path;
+    int color_profile;
+    int fit_mode;
+    int fax_res;
+    int codec;
+    int container;
+    unsigned int white_floor;
+    char progress_path[512];
+    char input_path[512];
+    char output_prefix[512];
+    char output_file[512];
+    char mode_name[32];
+    unsigned long page_index;
 } run_options;
 
 static FILE *g_progress = (FILE *)0;
@@ -154,13 +183,114 @@ static int parse_number(const char *text, double *out)
     return 1;
 }
 
+static void copy_str(char *dst, size_t cap, const char *src)
+{
+    size_t i;
+    if (dst == (char *)0 || cap == 0U) return;
+    if (src == (const char *)0) { dst[0] = '\0'; return; }
+    i = 0U;
+    while (src[i] != '\0' && i + 1U < cap) {
+        dst[i] = src[i];
+        ++i;
+    }
+    dst[i] = '\0';
+}
+
+static int apply_kv_option(const char *key, const char *val, run_options *o)
+{
+    double number;
+    if (strcmp(key, "family") == 0) {
+        if (strcmp(val, "gamma") == 0) o->family = FAX_FAMILY_GAMMA;
+        else if (strcmp(val, "local_dark") == 0) o->family = FAX_FAMILY_LOCAL_DARK;
+        else if (strcmp(val, "clahe") == 0) o->family = FAX_FAMILY_CLAHE;
+        else { fprintf(stderr, "unknown family: %s\n", val); return 0; }
+        o->has_family = 1;
+    } else if (strcmp(key, "progress") == 0) {
+        copy_str(o->progress_path, sizeof(o->progress_path), val);
+    } else if (strcmp(key, "input") == 0) {
+        copy_str(o->input_path, sizeof(o->input_path), val);
+    } else if (strcmp(key, "output_prefix") == 0) {
+        copy_str(o->output_prefix, sizeof(o->output_prefix), val);
+    } else if (strcmp(key, "output_file") == 0) {
+        copy_str(o->output_file, sizeof(o->output_file), val);
+    } else if (strcmp(key, "mode") == 0) {
+        copy_str(o->mode_name, sizeof(o->mode_name), val);
+    } else if (strcmp(key, "page") == 0) {
+        if (!parse_number(val, &number) || number < 0.0 || number > 65535.0) {
+            fprintf(stderr, "bad page index: %s\n", val); return 0;
+        }
+        o->page_index = (unsigned long)number;
+    } else if (strcmp(key, "color") == 0) {
+        if (strcmp(val, "luma") == 0) o->color_profile = FAX_COLOR_LUMA;
+        else if (strcmp(val, "red") == 0) o->color_profile = FAX_COLOR_RED;
+        else if (strcmp(val, "green") == 0) o->color_profile = FAX_COLOR_GREEN;
+        else if (strcmp(val, "blue") == 0) o->color_profile = FAX_COLOR_BLUE;
+        else if (strcmp(val, "min_rgb") == 0) o->color_profile = FAX_COLOR_MIN_RGB;
+        else { fprintf(stderr, "unknown color profile: %s\n", val); return 0; }
+    } else if (strcmp(key, "fit") == 0) {
+        if (strcmp(val, "physical") == 0) o->fit_mode = FAX_FIT_PHYSICAL;
+        else if (strcmp(val, "width") == 0) o->fit_mode = FAX_FIT_WIDTH;
+        else if (strcmp(val, "none") == 0) o->fit_mode = FAX_FIT_NONE;
+        else { fprintf(stderr, "unknown fit mode: %s\n", val); return 0; }
+    } else if (strcmp(key, "fax_res") == 0 || strcmp(key, "fax-res") == 0) {
+        if (strcmp(val, "normal") == 0) o->fax_res = FAX_RES_NORMAL;
+        else if (strcmp(val, "fine") == 0) o->fax_res = FAX_RES_FINE;
+        else if (strcmp(val, "sfine") == 0) o->fax_res = FAX_RES_SFINE;
+        else { fprintf(stderr, "unknown fax_res: %s\n", val); return 0; }
+    } else if (strcmp(key, "codec") == 0) {
+        if (strcmp(val, "g3") == 0) o->codec = FAX_CODEC_G3;
+        else if (strcmp(val, "g4") == 0) o->codec = FAX_CODEC_G4;
+        else { fprintf(stderr, "unknown codec: %s\n", val); return 0; }
+    } else if (strcmp(key, "container") == 0) {
+        if (strcmp(val, "tiff") == 0) o->container = FAX_CONTAINER_TIFF;
+        else if (strcmp(val, "raw") == 0) o->container = FAX_CONTAINER_RAW;
+        else { fprintf(stderr, "unknown container: %s\n", val); return 0; }
+    } else if (strcmp(key, "white_floor") == 0 || strcmp(key, "white-floor") == 0) {
+        if (!parse_number(val, &number) || number < 0.0 || number > 255.0) {
+            fprintf(stderr, "white_floor must be 0..255\n"); return 0;
+        }
+        o->white_floor = (unsigned int)number;
+    } else if (strcmp(key, "threads") == 0) {
+        if (!parse_number(val, &number) || number < 0.0 || number > 64.0) {
+            fprintf(stderr, "--threads must be 0 (auto) .. 64\n"); return 0;
+        }
+        o->threads = (unsigned int)number; o->has_threads = 1;
+    } else if (strcmp(key, "serpentine") == 0) {
+        if (strcmp(val, "0") != 0 && strcmp(val, "1") != 0) {
+            fprintf(stderr, "--serpentine must be 0 or 1\n"); return 0;
+        }
+        o->serpentine = (val[0] == '1'); o->has_serp = 1;
+    } else if (parse_number(val, &number)) {
+        if (strcmp(key, "gamma") == 0) { o->gamma = number; o->has_gamma = 1; }
+        else if (strcmp(key, "sigma") == 0) { o->sigma = number; o->has_sigma = 1; }
+        else if (strcmp(key, "strength") == 0) { o->strength = number; o->has_strength = 1; }
+        else if (strcmp(key, "floor") == 0) { o->floor_value = number; o->has_floor = 1; }
+        else if (strcmp(key, "clip") == 0) { o->clip = number; o->has_clip = 1; }
+        else { fprintf(stderr, "unknown option: %s\n", key); return 0; }
+    } else {
+        fprintf(stderr, "bad value for %s: %s\n", key, val);
+        return 0;
+    }
+    return 1;
+}
+
+static void init_run_options(run_options *o)
+{
+    memset(o, 0, sizeof(*o));
+    o->color_profile = FAX_COLOR_LUMA;
+    o->fit_mode = FAX_FIT_PHYSICAL;
+    o->fax_res = FAX_RES_FINE;
+    o->codec = FAX_CODEC_G3;
+    o->container = FAX_CONTAINER_TIFF;
+    o->white_floor = 252U;
+    copy_str(o->mode_name, sizeof(o->mode_name), "adaptive");
+}
+
 static int parse_options(int argc, char **argv, int first, run_options *o)
 {
     int i;
     const char *key;
     const char *val;
-    double number;
-    memset(o, 0, sizeof(*o));
     for (i = first; i < argc; ++i) {
         key = argv[i];
         if (strncmp(key, "--", 2) != 0 || i + 1 >= argc) {
@@ -168,36 +298,41 @@ static int parse_options(int argc, char **argv, int first, run_options *o)
             return 0;
         }
         val = argv[++i];
-        if (strcmp(key, "--family") == 0) {
-            if (strcmp(val, "gamma") == 0) o->family = FAX_FAMILY_GAMMA;
-            else if (strcmp(val, "local_dark") == 0) o->family = FAX_FAMILY_LOCAL_DARK;
-            else if (strcmp(val, "clahe") == 0) o->family = FAX_FAMILY_CLAHE;
-            else { fprintf(stderr, "unknown family: %s\n", val); return 0; }
-            o->has_family = 1;
-        } else if (strcmp(key, "--progress") == 0) {
-            o->progress_path = val;
-        } else if (strcmp(key, "--threads") == 0) {
-            if (!parse_number(val, &number) || number < 0.0 || number > 64.0) {
-                fprintf(stderr, "--threads must be 0 (auto) .. 64\n"); return 0;
-            }
-            o->threads = (unsigned int)number; o->has_threads = 1;
-        } else if (strcmp(key, "--serpentine") == 0) {
-            if (strcmp(val, "0") != 0 && strcmp(val, "1") != 0) {
-                fprintf(stderr, "--serpentine must be 0 or 1\n"); return 0;
-            }
-            o->serpentine = (val[0] == '1'); o->has_serp = 1;
-        } else if (parse_number(val, &number)) {
-            if (strcmp(key, "--gamma") == 0) { o->gamma = number; o->has_gamma = 1; }
-            else if (strcmp(key, "--sigma") == 0) { o->sigma = number; o->has_sigma = 1; }
-            else if (strcmp(key, "--strength") == 0) { o->strength = number; o->has_strength = 1; }
-            else if (strcmp(key, "--floor") == 0) { o->floor_value = number; o->has_floor = 1; }
-            else if (strcmp(key, "--clip") == 0) { o->clip = number; o->has_clip = 1; }
-            else { fprintf(stderr, "unknown option: %s\n", key); return 0; }
-        } else {
-            fprintf(stderr, "bad value for %s: %s\n", key, val);
+        if (!apply_kv_option(key + 2, val, o)) return 0;
+    }
+    return 1;
+}
+
+static int parse_job_file(const char *path, run_options *o)
+{
+    FILE *f;
+    char line[1024];
+    f = fopen(path, "rb");
+    if (f == (FILE *)0) {
+        fprintf(stderr, "cannot open job file: %s\n", path);
+        return 0;
+    }
+    while (fgets(line, (int)sizeof(line), f) != (char *)0) {
+        size_t len;
+        char *eq;
+        len = strlen(line);
+        while (len > 0U && (line[len - 1U] == '\n' || line[len - 1U] == '\r')) {
+            line[--len] = '\0';
+        }
+        if (len == 0U || line[0] == '#') continue;
+        eq = strchr(line, '=');
+        if (eq == (char *)0) {
+            fclose(f);
+            fprintf(stderr, "malformed job line\n");
+            return 0;
+        }
+        *eq = '\0';
+        if (!apply_kv_option(line, eq + 1, o)) {
+            fclose(f);
             return 0;
         }
     }
+    fclose(f);
     return 1;
 }
 
@@ -245,9 +380,6 @@ static int build_apply_candidate(const run_options *o, fax_candidate *c)
     return 1;
 }
 
-
-/* Chooses the thread count: explicit value, or CPU count capped at 8, then
-   limited by the platform cap and the workspace memory budget. */
 static unsigned int choose_threads(const run_options *o, fax_index width,
                                    fax_index height)
 {
@@ -275,12 +407,20 @@ static void free_extras(fax_engine_workspace *extras, unsigned int count)
     for (i = 0U; i < count; ++i) free_workspace(&extras[i]);
 }
 
+static void get_fax_dpi(int fax_res, double *dpi_x, double *dpi_y)
+{
+    *dpi_x = 204.0;
+    if (fax_res == FAX_RES_NORMAL) *dpi_y = 98.0;
+    else if (fax_res == FAX_RES_SFINE) *dpi_y = 392.0;
+    else *dpi_y = 196.0;
+}
+
 int main(int argc, char **argv)
 {
     fax_u8 *gray;
     fax_image input_image;
+    fax_image_load_options load_opts;
     char input_error[256];
-    unsigned long page_index;
     fax_u8 *best_binary;
     fax_index width;
     fax_index height;
@@ -294,49 +434,79 @@ int main(int argc, char **argv)
     fax_engine_workspace extras[FAX_MAX_THREADS];
     unsigned int extra_count;
     unsigned int thread_total;
+    double out_dpi_x;
+    double out_dpi_y;
     FILE *csv;
-    FILE *tiff;
+    FILE *out_fp;
     char path[512];
     char *page_end;
     int full_grid;
     int apply_mode;
     int first_option;
-    const char *mode;
-    if (argc < 3) {
-        fprintf(stderr,
-            "usage: fax_engine_test input-image output_prefix [adaptive|full|apply]\n"
-            "       [zero-based-tiff-page] [options]\n"
-            "options (apply mode only):\n"
-            "  --family gamma|local_dark|clahe   --gamma 0.1..5   --serpentine 0|1\n"
-            "  --sigma S --strength K --floor F  (local_dark)   --clip C (clahe)\n"
-            "  --progress file   (all modes) progress record rewritten in place\n"
-            "  --threads N       worker threads for adaptive/full search (0 = automatic)\n");
-        return 2;
+
+    if (argc == 3 && strcmp(argv[1], "--page-count") == 0) {
+        unsigned long pages;
+        if (!fax_image_get_page_count(argv[2], &pages, input_error, (fax_index)sizeof(input_error))) {
+            fprintf(stderr, "page count failed: %s\n", input_error);
+            return 3;
+        }
+        printf("%lu\n", pages);
+        return 0;
     }
-    mode = (argc > 3) ? argv[3] : "adaptive";
-    full_grid = (strcmp(mode, "full") == 0);
-    apply_mode = (strcmp(mode, "apply") == 0);
-    if (!full_grid && !apply_mode && strcmp(mode, "adaptive") != 0) {
-        fprintf(stderr, "unknown mode: %s\n", mode);
-        return 2;
-    }
-    page_index = 0UL;
-    first_option = 4;
-    if (argc > 4 && strncmp(argv[4], "--", 2) != 0) {
-        page_index = strtoul(argv[4], &page_end, 10);
-        if (*page_end != '\0') {
-            fprintf(stderr, "bad page index: %s\n", argv[4]);
+
+    init_run_options(&run);
+    if (argc == 3 && strcmp(argv[1], "--job") == 0) {
+        if (!parse_job_file(argv[2], &run)) return 2;
+        if (run.input_path[0] == '\0' || run.output_prefix[0] == '\0') {
+            fprintf(stderr, "job file requires input and output_prefix\n");
             return 2;
         }
-        first_option = 5;
+    } else {
+        if (argc < 3) {
+            fprintf(stderr,
+                "usage: fax_engine_test input-image output_prefix [adaptive|full|apply]\n"
+                "       [zero-based-tiff-page] [options]\n"
+                "   or: fax_engine_test --page-count input-image\n"
+                "   or: fax_engine_test --job job.txt\n"
+                "options:\n"
+                "  --color luma|red|green|blue|min_rgb\n"
+                "  --fit physical|width|none\n"
+                "  --fax-res normal|fine|sfine\n"
+                "  --codec g3|g4   --container tiff|raw\n"
+                "  --white-floor 0..255 (default 252)\n"
+                "  --family gamma|local_dark|clahe   --gamma 0.1..5   --serpentine 0|1\n");
+            fprintf(stderr,
+                "  --sigma S --strength K --floor F  (local_dark)   --clip C (clahe)\n"
+                "  --progress file   --threads N\n");
+            return 2;
+        }
+        copy_str(run.input_path, sizeof(run.input_path), argv[1]);
+        copy_str(run.output_prefix, sizeof(run.output_prefix), argv[2]);
+        if (argc > 3) copy_str(run.mode_name, sizeof(run.mode_name), argv[3]);
+        first_option = 4;
+        if (argc > 4 && strncmp(argv[4], "--", 2) != 0) {
+            run.page_index = strtoul(argv[4], &page_end, 10);
+            if (*page_end != '\0') {
+                fprintf(stderr, "bad page index: %s\n", argv[4]);
+                return 2;
+            }
+            first_option = 5;
+        }
+        if (!parse_options(argc, argv, first_option, &run)) return 2;
     }
-    if (!parse_options(argc, argv, first_option, &run)) return 2;
+
+    full_grid = (strcmp(run.mode_name, "full") == 0);
+    apply_mode = (strcmp(run.mode_name, "apply") == 0);
+    if (!full_grid && !apply_mode && strcmp(run.mode_name, "adaptive") != 0) {
+        fprintf(stderr, "unknown mode: %s\n", run.mode_name);
+        return 2;
+    }
     if (!apply_mode && (run.has_family || run.has_gamma || run.has_serp ||
         run.has_sigma || run.has_strength || run.has_floor || run.has_clip)) {
         fprintf(stderr, "note: candidate options are used only in apply mode\n");
     }
     if (apply_mode && !build_apply_candidate(&run, &apply_candidate)) return 2;
-    if (run.progress_path != (const char *)0) {
+    if (run.progress_path[0] != '\0') {
         g_progress = fopen(run.progress_path, "wb");
         if (g_progress == (FILE *)0) {
             fprintf(stderr, "cannot create progress file\n");
@@ -344,23 +514,37 @@ int main(int argc, char **argv)
         }
         progress_write(0UL, 0UL, 0UL);
     }
+
+    get_fax_dpi(run.fax_res, &out_dpi_x, &out_dpi_y);
+    memset(&load_opts, 0, sizeof(load_opts));
+    load_opts.target_width = (run.fit_mode == FAX_FIT_NONE) ? 0UL : FAX_STANDARD_WIDTH;
+    load_opts.target_dpi_x = out_dpi_x;
+    load_opts.target_dpi_y = out_dpi_y;
+    load_opts.fit_mode = run.fit_mode;
+    load_opts.color_profile = run.color_profile;
+    load_opts.white_floor = run.white_floor;
+
     memset(&input_image, 0, sizeof(input_image));
-    if (!fax_image_load_file(argv[1], page_index, &input_image,
-                             input_error, (fax_index)sizeof(input_error))) {
+    if (!fax_image_load_file_ex(run.input_path, run.page_index, &load_opts,
+                                &input_image, input_error,
+                                (fax_index)sizeof(input_error))) {
         fprintf(stderr, "input decode failed: %s\n", input_error);
+        if (g_progress != (FILE *)0) fclose(g_progress);
         return 3;
     }
     gray = input_image.pixels;
     width = input_image.width;
     height = input_image.height;
-    printf("Input: format=%s size=%lux%lu dpi=%.3fx%.3f page=%lu\n",
+    printf("Input: format=%s size=%lux%lu src_dpi=%.3fx%.3f out_dpi=%.1fx%.1f page=%lu\n",
         fax_image_format_name(input_image.format), width, height,
-        input_image.dpi_x, input_image.dpi_y, input_image.selected_page);
+        input_image.dpi_x, input_image.dpi_y, out_dpi_x, out_dpi_y,
+        input_image.selected_page);
     memset(&workspace, 0, sizeof(workspace));
     best_binary = (fax_u8 *)malloc((size_t)(width * height));
     if (best_binary == (fax_u8 *)0 || !allocate_workspace(&workspace, width, height)) {
         fprintf(stderr, "out of memory\n");
         fax_image_release(&input_image); free(best_binary); free_workspace(&workspace);
+        if (g_progress != (FILE *)0) fclose(g_progress);
         return 4;
     }
     options.grid_mode = full_grid ? FAX_GRID_FULL : FAX_GRID_ADAPTIVE;
@@ -381,7 +565,6 @@ int main(int argc, char **argv)
                 free_workspace(&extras[extra_count]);
                 break;
             }
-            /* detail_ref is shared with the main workspace; not needed here */
             free(extras[extra_count].detail_ref);
             extras[extra_count].detail_ref = (fax_u8 *)0;
             ++extra_count;
@@ -393,7 +576,7 @@ int main(int argc, char **argv)
     options.extra_count = extra_count;
     options.progress = progress_callback;
     options.progress_context = (void *)0;
-    strcpy(path, argv[2]); strcat(path, "_metrics.csv");
+    copy_str(path, sizeof(path), run.output_prefix); strcat(path, "_metrics.csv");
     csv = fopen(path, "wb");
     if (csv == (FILE *)0) { fprintf(stderr, "cannot create metrics CSV\n"); return 5; }
     fprintf(csv, "candidate_id,family,gamma,serpentine,sigma_px,strength,floor,clip,score,mae,ncc,dark_corr,detail_ratio,black_pct,target_black_pct,tone_bias,fidelity_score,detail_score,coverage_score,transitions_per_row\n");
@@ -424,30 +607,51 @@ int main(int argc, char **argv)
     free_extras(extras, extra_count);
     if (status != FAX_ENGINE_OK) {
         fprintf(stderr, "optimizer failed: %d\n", (int)status);
-        fax_image_release(&input_image); free(best_binary); free_workspace(&workspace); return 6;
+        fax_image_release(&input_image); free(best_binary); free_workspace(&workspace);
+        if (g_progress != (FILE *)0) fclose(g_progress);
+        return 6;
     }
-    strcpy(path, argv[2]); strcat(path, "_best_params.json");
+    copy_str(path, sizeof(path), run.output_prefix); strcat(path, "_best_params.json");
     if (!write_best_params(path, &best)) {
         fprintf(stderr, "cannot write best params JSON\n"); return 10;
     }
-    strcpy(path, argv[2]); strcat(path, "_best.pgm");
+    copy_str(path, sizeof(path), run.output_prefix); strcat(path, "_best.pgm");
     if (!write_pgm(path, best_binary, width, height)) {
         fprintf(stderr, "cannot write best PGM\n"); return 7;
     }
-    strcpy(path, argv[2]); strcat(path, "_best_g3.tif");
-    tiff = fopen(path, "wb");
-    if (tiff == (FILE *)0) { fprintf(stderr, "cannot create TIFF\n"); return 8; }
-    status = fax_write_g3_tiff(best_binary, width, height, width,
-        (input_image.dpi_x > 0.0) ? input_image.dpi_x : 204.0,
-        (input_image.dpi_y > 0.0) ? input_image.dpi_y : 196.0,
-        &workspace, tiff_writer, tiff);
-    fclose(tiff);
+
+    if (run.output_file[0] != '\0') {
+        copy_str(path, sizeof(path), run.output_file);
+    } else {
+        copy_str(path, sizeof(path), run.output_prefix);
+        if (run.container == FAX_CONTAINER_RAW) {
+            strcat(path, (run.codec == FAX_CODEC_G4) ? "_best.g4" : "_best.g3");
+        } else {
+            strcat(path, (run.codec == FAX_CODEC_G4) ? "_best_g4.tif" : "_best_g3.tif");
+        }
+    }
+    out_fp = fopen(path, "wb");
+    if (out_fp == (FILE *)0) { fprintf(stderr, "cannot create output file\n"); return 8; }
+    if (run.container == FAX_CONTAINER_RAW) {
+        status = (run.codec == FAX_CODEC_G4) ?
+            fax_write_g4_raw(best_binary, width, height, width, tiff_writer, out_fp) :
+            fax_write_g3_raw(best_binary, width, height, width, tiff_writer, out_fp);
+    } else {
+        status = (run.codec == FAX_CODEC_G4) ?
+            fax_write_g4_tiff(best_binary, width, height, width,
+                out_dpi_x, out_dpi_y, &workspace, tiff_writer, out_fp) :
+            fax_write_g3_tiff(best_binary, width, height, width,
+                out_dpi_x, out_dpi_y, &workspace, tiff_writer, out_fp);
+    }
+    fclose(out_fp);
     if (status != FAX_ENGINE_OK) {
-        fprintf(stderr, "G3 TIFF encoder failed: %d\n", (int)status);
-        fax_image_release(&input_image); free(best_binary); free_workspace(&workspace); return 9;
+        fprintf(stderr, "fax encoder failed: %d\n", (int)status);
+        fax_image_release(&input_image); free(best_binary); free_workspace(&workspace);
+        if (g_progress != (FILE *)0) fclose(g_progress);
+        return 9;
     }
     printf("PASS mode=%s candidates=%lu rounds=%u converged=%d best_id=%lu score=%.6f family=%d gamma=%.4f serpentine=%d\n",
-        mode, info.candidates_evaluated, info.refine_rounds_used, info.converged,
+        run.mode_name, info.candidates_evaluated, info.refine_rounds_used, info.converged,
         best.candidate_id, best.metrics.score, best.params.family,
         best.params.gamma, best.params.serpentine);
     printf("best sigma=%.4f strength=%.4f floor=%.4f clip=%.4f black=%.3f%%\n",
@@ -456,5 +660,6 @@ int main(int argc, char **argv)
     fax_image_release(&input_image);
     free(best_binary);
     free_workspace(&workspace);
+    if (g_progress != (FILE *)0) fclose(g_progress);
     return 0;
 }

@@ -198,6 +198,23 @@ fax_engine_status FAX_CALL fax_write_g3_tiff(
     fax_engine_workspace *workspace,
     fax_tiff_write_callback writer, void *writer_context);
 
+/* Writes a little-endian, 1-bit, CCITT Group 4 (MMR/2D) TIFF via callback. */
+fax_engine_status FAX_CALL fax_write_g4_tiff(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    double dpi_x, double dpi_y,
+    fax_engine_workspace *workspace,
+    fax_tiff_write_callback writer, void *writer_context);
+
+/* Writes a raw CCITT Group 3 (MH/1D) bitstream (no TIFF container). */
+fax_engine_status FAX_CALL fax_write_g3_raw(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    fax_tiff_write_callback writer, void *writer_context);
+
+/* Writes a raw CCITT Group 4 (MMR/2D) bitstream (no TIFF container). */
+fax_engine_status FAX_CALL fax_write_g4_raw(
+    fax_src_ptr binary, fax_index width, fax_index height, fax_index stride,
+    fax_tiff_write_callback writer, void *writer_context);
+
 #ifdef __cplusplus
 }
 #endif

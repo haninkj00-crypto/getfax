@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <math.h>
 #include "fax_image.h"
 
 #ifdef FAX_WITH_PNG
@@ -13,7 +14,13 @@
 #include <jerror.h>
 #endif
 #ifdef FAX_WITH_TIFF
+#if defined(_MSC_VER) && (_MSC_VER < 1600)
+typedef unsigned short uint16_t;
+typedef unsigned int uint32_t;
+typedef unsigned __int64 uint64_t;
+#else
 #include <stdint.h>
+#endif
 #include <tiffio.h>
 #endif
 
@@ -37,6 +44,306 @@ static int fax_image_size(fax_index width, fax_index height, size_t *bytes)
     count = width * height;
     *bytes = (size_t)count;
     if ((fax_index)(*bytes) != count) return 0;
+    return 1;
+}
+
+static fax_u8 fax_rgb_to_gray(unsigned int r, unsigned int g, unsigned int b,
+                              int color_profile)
+{
+    unsigned int m;
+    switch (color_profile) {
+    case FAX_COLOR_RED:
+        return (fax_u8)r;
+    case FAX_COLOR_GREEN:
+        return (fax_u8)g;
+    case FAX_COLOR_BLUE:
+        return (fax_u8)b;
+    case FAX_COLOR_MIN_RGB:
+        m = (r < g) ? r : g;
+        if (b < m) m = b;
+        return (fax_u8)m;
+    case FAX_COLOR_LUMA:
+    default:
+        return (fax_u8)((77UL * r + 150UL * g + 29UL * b + 128UL) >> 8);
+    }
+}
+
+static fax_u8 fax_apply_white_floor(fax_u8 v, unsigned int white_floor)
+{
+    if (white_floor > 0U && white_floor <= 255U && (unsigned int)v >= white_floor) {
+        return 255;
+    }
+    return v;
+}
+
+typedef struct fax_resampler {
+    unsigned long in_w;
+    unsigned long in_h;
+    unsigned long scaled_w;
+    unsigned long scaled_h;
+    unsigned long out_w;
+    unsigned long out_h;
+    unsigned long pad_left;
+    double scale_x;
+    double scale_y;
+    int active;
+    int color_profile;
+    unsigned int white_floor;
+    fax_u8 *direct_pixels;
+    float *sum_r;
+    float *sum_g;
+    float *sum_b;
+    float *sum_w;
+} fax_resampler;
+
+static void fax_resampler_free(fax_resampler *rs)
+{
+    if (rs == (fax_resampler *)0) return;
+    free(rs->direct_pixels);
+    free(rs->sum_r);
+    free(rs->sum_g);
+    free(rs->sum_b);
+    free(rs->sum_w);
+    memset(rs, 0, sizeof(*rs));
+}
+
+static int fax_resampler_init(fax_resampler *rs,
+                              unsigned long in_w, unsigned long in_h,
+                              double in_dpi_x, double in_dpi_y,
+                              const fax_image_load_options *opts,
+                              char *error, fax_index error_cap)
+{
+    size_t out_bytes;
+    size_t scaled_count;
+    double aspect_y;
+    double sw;
+    double sh;
+
+    memset(rs, 0, sizeof(*rs));
+    rs->in_w = in_w;
+    rs->in_h = in_h;
+    rs->color_profile = (opts != (const fax_image_load_options *)0) ?
+        opts->color_profile : FAX_COLOR_LUMA;
+    rs->white_floor = (opts != (const fax_image_load_options *)0) ?
+        opts->white_floor : 0U;
+
+    if (opts == (const fax_image_load_options *)0 ||
+        opts->target_width == 0UL || opts->fit_mode == FAX_FIT_NONE) {
+        rs->scaled_w = in_w;
+        rs->scaled_h = in_h;
+        rs->out_w = in_w;
+        rs->out_h = in_h;
+        rs->pad_left = 0UL;
+        rs->active = 0;
+    } else {
+        aspect_y = (opts->target_dpi_x > 0.0 && opts->target_dpi_y > 0.0) ?
+            (opts->target_dpi_y / opts->target_dpi_x) : 1.0;
+        if (opts->fit_mode == FAX_FIT_PHYSICAL &&
+            in_dpi_x > 1.0 && in_dpi_y > 1.0 &&
+            opts->target_dpi_x > 0.0 && opts->target_dpi_y > 0.0) {
+            sw = (double)in_w * opts->target_dpi_x / in_dpi_x;
+            sh = (double)in_h * opts->target_dpi_y / in_dpi_y;
+            rs->scaled_w = (unsigned long)(sw + 0.5);
+            rs->scaled_h = (unsigned long)(sh + 0.5);
+            if (rs->scaled_w < 1UL) rs->scaled_w = 1UL;
+            if (rs->scaled_h < 1UL) rs->scaled_h = 1UL;
+            if (rs->scaled_w > (unsigned long)opts->target_width) {
+                sh = (double)rs->scaled_h *
+                    ((double)opts->target_width / (double)rs->scaled_w);
+                rs->scaled_w = (unsigned long)opts->target_width;
+                rs->scaled_h = (unsigned long)(sh + 0.5);
+                if (rs->scaled_h < 1UL) rs->scaled_h = 1UL;
+            }
+            rs->out_w = (unsigned long)opts->target_width;
+            rs->out_h = rs->scaled_h;
+            rs->pad_left = (rs->out_w - rs->scaled_w) / 2UL;
+        } else {
+            rs->scaled_w = (unsigned long)opts->target_width;
+            sh = (double)in_h * ((double)rs->scaled_w / (double)in_w) * aspect_y;
+            rs->scaled_h = (unsigned long)(sh + 0.5);
+            if (rs->scaled_h < 1UL) rs->scaled_h = 1UL;
+            rs->out_w = rs->scaled_w;
+            rs->out_h = rs->scaled_h;
+            rs->pad_left = 0UL;
+        }
+        rs->active = !(rs->scaled_w == in_w && rs->scaled_h == in_h &&
+                       rs->out_w == in_w && rs->out_h == in_h &&
+                       rs->pad_left == 0UL);
+    }
+
+    if (!fax_image_size(rs->out_w, rs->out_h, &out_bytes)) {
+        fax_image_error(error, error_cap, "output image dimensions overflow");
+        return 0;
+    }
+
+    if (!rs->active) {
+        rs->direct_pixels = (fax_u8 *)malloc(out_bytes);
+        if (rs->direct_pixels == (fax_u8 *)0) {
+            fax_image_error(error, error_cap, "out of memory allocating image");
+            return 0;
+        }
+        return 1;
+    }
+
+    if (!fax_image_size(rs->scaled_w, rs->scaled_h, &scaled_count)) {
+        fax_image_error(error, error_cap, "scaled image dimensions overflow");
+        return 0;
+    }
+    if (scaled_count > (size_t)-1 / sizeof(float)) {
+        fax_image_error(error, error_cap, "resampler buffer size overflow");
+        return 0;
+    }
+    rs->scale_x = (double)rs->scaled_w / (double)in_w;
+    rs->scale_y = (double)rs->scaled_h / (double)in_h;
+    rs->sum_r = (float *)calloc(scaled_count, sizeof(float));
+    rs->sum_g = (float *)calloc(scaled_count, sizeof(float));
+    rs->sum_b = (float *)calloc(scaled_count, sizeof(float));
+    rs->sum_w = (float *)calloc(scaled_count, sizeof(float));
+    if (rs->sum_r == (float *)0 || rs->sum_g == (float *)0 ||
+        rs->sum_b == (float *)0 || rs->sum_w == (float *)0) {
+        fax_resampler_free(rs);
+        fax_image_error(error, error_cap, "out of memory allocating resampler");
+        return 0;
+    }
+    return 1;
+}
+
+static void fax_resampler_put_rgb(fax_resampler *rs,
+                                  unsigned long ix, unsigned long iy,
+                                  unsigned int r, unsigned int g, unsigned int b)
+{
+    double x0;
+    double x1;
+    double y0;
+    double y1;
+    double x1_eps;
+    double y1_eps;
+    unsigned long ox0;
+    unsigned long ox1;
+    unsigned long oy0;
+    unsigned long oy1;
+    unsigned long ox;
+    unsigned long oy;
+    double wx;
+    double wy;
+    double xmin;
+    double xmax;
+    double ymin;
+    double ymax;
+    float w;
+    size_t idx;
+
+    if (!rs->active) {
+        fax_u8 v;
+        v = fax_rgb_to_gray(r, g, b, rs->color_profile);
+        rs->direct_pixels[iy * rs->out_w + ix] = fax_apply_white_floor(v, rs->white_floor);
+        return;
+    }
+
+    x0 = (double)ix * rs->scale_x;
+    x1 = (double)(ix + 1UL) * rs->scale_x;
+    y0 = (double)iy * rs->scale_y;
+    y1 = (double)(iy + 1UL) * rs->scale_y;
+    ox0 = (unsigned long)x0;
+    x1_eps = x1 - 1.0e-9;
+    ox1 = (x1_eps > 0.0) ? (unsigned long)x1_eps : 0UL;
+    oy0 = (unsigned long)y0;
+    y1_eps = y1 - 1.0e-9;
+    oy1 = (y1_eps > 0.0) ? (unsigned long)y1_eps : 0UL;
+    if (ox0 >= rs->scaled_w) ox0 = rs->scaled_w - 1UL;
+    if (ox1 >= rs->scaled_w) ox1 = rs->scaled_w - 1UL;
+    if (ox1 < ox0) ox1 = ox0;
+    if (oy0 >= rs->scaled_h) oy0 = rs->scaled_h - 1UL;
+    if (oy1 >= rs->scaled_h) oy1 = rs->scaled_h - 1UL;
+    if (oy1 < oy0) oy1 = oy0;
+
+    for (oy = oy0; oy <= oy1; ++oy) {
+        ymin = (y0 > (double)oy) ? y0 : (double)oy;
+        ymax = (y1 < (double)(oy + 1UL)) ? y1 : (double)(oy + 1UL);
+        wy = ymax - ymin;
+        if (wy <= 0.0) continue;
+        for (ox = ox0; ox <= ox1; ++ox) {
+            xmin = (x0 > (double)ox) ? x0 : (double)ox;
+            xmax = (x1 < (double)(ox + 1UL)) ? x1 : (double)(ox + 1UL);
+            wx = xmax - xmin;
+            if (wx <= 0.0) continue;
+            w = (float)(wx * wy);
+            idx = (size_t)oy * (size_t)rs->scaled_w + (size_t)ox;
+            rs->sum_r[idx] += (float)r * w;
+            rs->sum_g[idx] += (float)g * w;
+            rs->sum_b[idx] += (float)b * w;
+            rs->sum_w[idx] += w;
+        }
+    }
+}
+
+static void fax_resampler_put_gray(fax_resampler *rs,
+                                   unsigned long ix, unsigned long iy,
+                                   unsigned int g)
+{
+    fax_resampler_put_rgb(rs, ix, iy, g, g, g);
+}
+
+static int fax_resampler_finish(fax_resampler *rs, fax_u8 **pixels_out,
+                                char *error, fax_index error_cap)
+{
+    size_t out_bytes;
+    fax_u8 *pixels;
+    unsigned long ox;
+    unsigned long oy;
+    size_t idx;
+    float w;
+    long r;
+    long g;
+    long b;
+    fax_u8 v;
+
+    if (!rs->active) {
+        *pixels_out = rs->direct_pixels;
+        rs->direct_pixels = (fax_u8 *)0;
+        return 1;
+    }
+
+    if (!fax_image_size(rs->out_w, rs->out_h, &out_bytes)) {
+        fax_image_error(error, error_cap, "output image size overflow");
+        return 0;
+    }
+    pixels = (fax_u8 *)malloc(out_bytes);
+    if (pixels == (fax_u8 *)0) {
+        fax_image_error(error, error_cap, "out of memory finalizing resampled image");
+        return 0;
+    }
+    memset(pixels, 255, out_bytes);
+
+    for (oy = 0UL; oy < rs->scaled_h; ++oy) {
+        for (ox = 0UL; ox < rs->scaled_w; ++ox) {
+            idx = (size_t)oy * (size_t)rs->scaled_w + (size_t)ox;
+            w = rs->sum_w[idx];
+            if (w > 0.0f) {
+                r = (long)(rs->sum_r[idx] / w + 0.5f);
+                g = (long)(rs->sum_g[idx] / w + 0.5f);
+                b = (long)(rs->sum_b[idx] / w + 0.5f);
+                if (r < 0L) r = 0L;
+                else if (r > 255L) r = 255L;
+                if (g < 0L) g = 0L;
+                else if (g > 255L) g = 255L;
+                if (b < 0L) b = 0L;
+                else if (b > 255L) b = 255L;
+                v = fax_rgb_to_gray((unsigned int)r, (unsigned int)g, (unsigned int)b,
+                                    rs->color_profile);
+                v = fax_apply_white_floor(v, rs->white_floor);
+            } else {
+                v = 255;
+            }
+            pixels[(size_t)oy * (size_t)rs->out_w + (size_t)(rs->pad_left + ox)] = v;
+        }
+    }
+
+    free(rs->sum_r); rs->sum_r = (float *)0;
+    free(rs->sum_g); rs->sum_g = (float *)0;
+    free(rs->sum_b); rs->sum_b = (float *)0;
+    free(rs->sum_w); rs->sum_w = (float *)0;
+    *pixels_out = pixels;
     return 1;
 }
 
@@ -90,14 +397,17 @@ static int fax_read_token(FILE *file, char *buffer, size_t capacity)
     return used != 0U;
 }
 
-static int fax_decode_pgm(const char *path, fax_image *image, char *error, fax_index error_cap)
+static int fax_decode_pgm(const char *path, const fax_image_load_options *opts,
+                          fax_image *image, char *error, fax_index error_cap)
 {
     FILE *file;
     char token[64];
     unsigned long width, height, maxval;
     size_t bytes;
+    fax_resampler rs;
+    fax_u8 *row;
     fax_u8 *pixels;
-    unsigned long i, value;
+    unsigned long x, y, value;
     int binary;
     file = fopen(path, "rb");
     if (file == (FILE *)0) { fax_image_error(error, error_cap, "cannot open PGM"); return 0; }
@@ -116,43 +426,52 @@ static int fax_decode_pgm(const char *path, fax_image *image, char *error, fax_i
         !fax_image_size(width, height, &bytes)) {
         fclose(file); fax_image_error(error, error_cap, "PGM dimensions/maxval out of range (8-bit required)"); return 0;
     }
-    pixels = (fax_u8 *)malloc(bytes);
-    if (pixels == (fax_u8 *)0) { fclose(file); fax_image_error(error, error_cap, "out of memory decoding PGM"); return 0; }
+    if (!fax_resampler_init(&rs, width, height, 0.0, 0.0, opts, error, error_cap)) {
+        fclose(file); return 0;
+    }
     if (binary) {
-        if (maxval == 255UL) {
-            if (fread(pixels, 1U, bytes, file) != bytes) {
-                free(pixels); fclose(file); fax_image_error(error, error_cap, "truncated PGM raster"); return 0;
-            }
-        } else {
-            if (fread(pixels, 1U, bytes, file) != bytes) {
-                free(pixels); fclose(file); fax_image_error(error, error_cap, "truncated PGM raster"); return 0;
-            }
-            for (i = 0UL; i < (unsigned long)bytes; ++i)
-                pixels[i] = (fax_u8)(((unsigned long)pixels[i] * 255UL + maxval / 2UL) / maxval);
+        row = (fax_u8 *)malloc((size_t)width);
+        if (row == (fax_u8 *)0) {
+            fax_resampler_free(&rs); fclose(file); fax_image_error(error, error_cap, "out of memory decoding PGM"); return 0;
         }
-    } else {
-        for (i = 0UL; i < (unsigned long)bytes; ++i) {
-            if (!fax_read_token(file, token, sizeof(token))) {
-                free(pixels); fclose(file); fax_image_error(error, error_cap, "truncated ASCII PGM raster"); return 0;
+        for (y = 0UL; y < height; ++y) {
+            if (fread(row, 1U, (size_t)width, file) != (size_t)width) {
+                free(row); fax_resampler_free(&rs); fclose(file); fax_image_error(error, error_cap, "truncated PGM raster"); return 0;
             }
-            value = strtoul(token, (char **)0, 10);
-            if (value > maxval) value = maxval;
-            pixels[i] = (fax_u8)((value * 255UL + maxval / 2UL) / maxval);
+            for (x = 0UL; x < width; ++x) {
+                unsigned int g;
+                g = (maxval == 255UL) ? (unsigned int)row[x] :
+                    (unsigned int)(((unsigned long)row[x] * 255UL + maxval / 2UL) / maxval);
+                fax_resampler_put_gray(&rs, x, y, g);
+            }
+        }
+        free(row);
+    } else {
+        for (y = 0UL; y < height; ++y) {
+            for (x = 0UL; x < width; ++x) {
+                if (!fax_read_token(file, token, sizeof(token))) {
+                    fax_resampler_free(&rs); fclose(file); fax_image_error(error, error_cap, "truncated ASCII PGM raster"); return 0;
+                }
+                value = strtoul(token, (char **)0, 10);
+                if (value > maxval) value = maxval;
+                fax_resampler_put_gray(&rs, x, y,
+                    (unsigned int)((value * 255UL + maxval / 2UL) / maxval));
+            }
         }
     }
     fclose(file);
-    image->pixels = pixels; image->width = width; image->height = height;
-    image->stride = width; image->dpi_x = 0.0; image->dpi_y = 0.0;
+    pixels = (fax_u8 *)0;
+    if (!fax_resampler_finish(&rs, &pixels, error, error_cap)) {
+        fax_resampler_free(&rs); return 0;
+    }
+    image->pixels = pixels; image->width = rs.out_w; image->height = rs.out_h;
+    image->stride = rs.out_w; image->dpi_x = 0.0; image->dpi_y = 0.0;
     image->format = FAX_IMAGE_PGM; image->selected_page = 0UL;
     return 1;
 }
 
-static fax_u8 fax_rgb_gray(unsigned int r, unsigned int g, unsigned int b)
-{
-    return (fax_u8)((77UL * r + 150UL * g + 29UL * b + 128UL) >> 8);
-}
-
-static int fax_decode_bmp(const char *path, fax_image *image, char *error, fax_index error_cap)
+static int fax_decode_bmp(const char *path, const fax_image_load_options *opts,
+                          fax_image *image, char *error, fax_index error_cap)
 {
     FILE *file;
     unsigned char fh[14], dib[40];
@@ -160,9 +479,11 @@ static int fax_decode_bmp(const char *path, fax_image *image, char *error, fax_i
     long signed_width, signed_height;
     unsigned int planes, bpp, compression, y;
     long xppm, yppm;
+    double dpi_x, dpi_y;
     int top_down;
     unsigned char palette[256][4];
     unsigned char *row;
+    fax_resampler rs;
     fax_u8 *pixels;
     size_t bytes;
     file = fopen(path, "rb");
@@ -190,6 +511,8 @@ static int fax_decode_bmp(const char *path, fax_image *image, char *error, fax_i
     yppm = fax_read_le32_signed(dib + 28);
     if (xppm < 0L) xppm = 0L;
     if (yppm < 0L) yppm = 0L;
+    dpi_x = (double)xppm * 0.0254;
+    dpi_y = (double)yppm * 0.0254;
     if (planes != 1U || compression != 0U ||
         !(bpp == 1U || bpp == 4U || bpp == 8U || bpp == 24U || bpp == 32U) ||
         !fax_image_size(width, height, &bytes)) {
@@ -215,16 +538,18 @@ static int fax_decode_bmp(const char *path, fax_image *image, char *error, fax_i
         fclose(file); fax_image_error(error, error_cap, "invalid BMP pixel offset"); return 0;
     }
     row = (unsigned char *)malloc((size_t)row_bytes);
-    pixels = (fax_u8 *)malloc(bytes);
-    if (row == (unsigned char *)0 || pixels == (fax_u8 *)0) {
-        free(row); free(pixels); fclose(file); fax_image_error(error, error_cap, "out of memory decoding BMP"); return 0;
+    if (row == (unsigned char *)0) {
+        fclose(file); fax_image_error(error, error_cap, "out of memory decoding BMP"); return 0;
+    }
+    if (!fax_resampler_init(&rs, width, height, dpi_x, dpi_y, opts, error, error_cap)) {
+        free(row); fclose(file); return 0;
     }
     for (y = 0U; y < height; ++y) {
         unsigned long dest_y;
         unsigned long xlong;
         dest_y = top_down ? y : height - 1UL - y;
         if (fread(row, 1U, (size_t)row_bytes, file) != (size_t)row_bytes) {
-            free(row); free(pixels); fclose(file); fax_image_error(error, error_cap, "truncated BMP pixel data"); return 0;
+            free(row); fax_resampler_free(&rs); fclose(file); fax_image_error(error, error_cap, "truncated BMP pixel data"); return 0;
         }
         for (xlong = 0UL; xlong < width; ++xlong) {
             unsigned int r, g, b, index;
@@ -237,18 +562,22 @@ static int fax_decode_bmp(const char *path, fax_image *image, char *error, fax_i
                 else if (bpp == 4U) index = (xlong & 1UL) ? (row[xlong / 2UL] & 15U) : (row[xlong / 2UL] >> 4);
                 else index = (row[xlong / 8UL] >> (7U - (unsigned int)(xlong & 7UL))) & 1U;
                 if (index >= palette_count) {
-                    free(row); free(pixels); fclose(file); fax_image_error(error, error_cap, "BMP palette index out of range"); return 0;
+                    free(row); fax_resampler_free(&rs); fclose(file); fax_image_error(error, error_cap, "BMP palette index out of range"); return 0;
                 }
                 b = palette[index][0]; g = palette[index][1]; r = palette[index][2];
             }
-            pixels[dest_y * width + xlong] = fax_rgb_gray(r, g, b);
+            fax_resampler_put_rgb(&rs, xlong, dest_y, r, g, b);
         }
     }
     free(row); fclose(file);
-    image->pixels = pixels; image->width = width; image->height = height;
-    image->stride = width;
-    image->dpi_x = (double)xppm * 0.0254;
-    image->dpi_y = (double)yppm * 0.0254;
+    pixels = (fax_u8 *)0;
+    if (!fax_resampler_finish(&rs, &pixels, error, error_cap)) {
+        fax_resampler_free(&rs); return 0;
+    }
+    image->pixels = pixels; image->width = rs.out_w; image->height = rs.out_h;
+    image->stride = rs.out_w;
+    image->dpi_x = dpi_x;
+    image->dpi_y = dpi_y;
     image->format = FAX_IMAGE_BMP; image->selected_page = 0UL;
     return 1;
 }
@@ -272,25 +601,32 @@ static void fax_orient_xy(unsigned int orientation, unsigned long width,
 #endif
 
 #ifdef FAX_WITH_PNG
-static int fax_decode_png(const char *path, fax_image *image, char *error, fax_index error_cap)
+static int fax_decode_png(const char *path, const fax_image_load_options *opts,
+                          fax_image *image, char *error, fax_index error_cap)
 {
     FILE *file;
     png_structp png_ptr;
     png_infop info_ptr;
     png_uint_32 width, height, xppm, yppm;
-    int bit_depth, color_type, passes, pass, phys_unit;
-    png_uint_32 y;
-    fax_u8 *volatile pixels;
-    size_t bytes;
+    int bit_depth, color_type, passes, pass, phys_unit, channels;
+    png_uint_32 y, x;
+    double dpi_x, dpi_y;
+    fax_resampler rs;
+    fax_u8 *volatile scratch;
+    fax_u8 *pixels;
+    size_t bytes, row_bytes;
     file = fopen(path, "rb");
     if (file == (FILE *)0) { fax_image_error(error, error_cap, "cannot open PNG"); return 0; }
     png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, (png_voidp)0, (png_error_ptr)0, (png_error_ptr)0);
     if (png_ptr == (png_structp)0) { fclose(file); fax_image_error(error, error_cap, "libpng allocation failed"); return 0; }
     info_ptr = png_create_info_struct(png_ptr);
     if (info_ptr == (png_infop)0) { png_destroy_read_struct(&png_ptr, (png_infopp)0, (png_infopp)0); fclose(file); fax_image_error(error, error_cap, "libpng info allocation failed"); return 0; }
-    pixels = (fax_u8 *)0;
+    memset(&rs, 0, sizeof(rs));
+    scratch = (fax_u8 *)0;
     if (setjmp(png_jmpbuf(png_ptr))) {
-        free((void *)pixels); png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp)0); fclose(file);
+        free((void *)scratch);
+        fax_resampler_free(&rs);
+        png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp)0); fclose(file);
         fax_image_error(error, error_cap, "PNG decode failed (libpng)"); return 0;
     }
     png_init_io(png_ptr, file);
@@ -316,28 +652,72 @@ static int fax_decode_png(const char *path, fax_image *image, char *error, fax_i
         png_set_background(png_ptr, &background, PNG_BACKGROUND_GAMMA_SCREEN, 0, 1.0);
     }
     if (bit_depth == 16) png_set_strip_16(png_ptr);
-    if (color_type == PNG_COLOR_TYPE_RGB || color_type == PNG_COLOR_TYPE_RGB_ALPHA || color_type == PNG_COLOR_TYPE_PALETTE)
-        png_set_rgb_to_gray_fixed(png_ptr, PNG_ERROR_ACTION_NONE, 29900, 58700);
     passes = png_set_interlace_handling(png_ptr);
     png_read_update_info(png_ptr, info_ptr);
-    if (png_get_channels(png_ptr, info_ptr) != 1 || png_get_bit_depth(png_ptr, info_ptr) != 8)
-        png_error(png_ptr, "PNG transform did not produce 8-bit grayscale");
-    pixels = (fax_u8 *)malloc(bytes);
-    if (pixels == (fax_u8 *)0) png_error(png_ptr, "out of memory decoding PNG");
-    for (pass = 0; pass < passes; ++pass)
-        for (y = 0U; y < height; ++y)
-            png_read_row(png_ptr, (png_bytep)((fax_u8 *)pixels + (size_t)y * (size_t)width), (png_bytep)0);
-    png_read_end(png_ptr, info_ptr);
+    channels = (int)png_get_channels(png_ptr, info_ptr);
+    if ((channels != 1 && channels != 3) || png_get_bit_depth(png_ptr, info_ptr) != 8)
+        png_error(png_ptr, "PNG transform did not produce 8-bit gray or RGB");
     xppm = yppm = 0U; phys_unit = PNG_RESOLUTION_UNKNOWN;
     if (png_get_pHYs(png_ptr, info_ptr, &xppm, &yppm, &phys_unit) &&
         phys_unit == PNG_RESOLUTION_METER) {
-        image->dpi_x = (double)xppm * 0.0254;
-        image->dpi_y = (double)yppm * 0.0254;
-    } else { image->dpi_x = 0.0; image->dpi_y = 0.0; }
+        dpi_x = (double)xppm * 0.0254;
+        dpi_y = (double)yppm * 0.0254;
+    } else { dpi_x = 0.0; dpi_y = 0.0; }
+    if (!fax_resampler_init(&rs, (unsigned long)width, (unsigned long)height,
+                            dpi_x, dpi_y, opts, error, error_cap)) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp)0);
+        fclose(file);
+        return 0;
+    }
+    row_bytes = (size_t)width * (size_t)channels;
+    if (passes > 1) {
+        if (bytes > (size_t)-1 / (size_t)channels) png_error(png_ptr, "PNG interlaced buffer overflow");
+        scratch = (fax_u8 *)malloc(bytes * (size_t)channels);
+        if (scratch == (fax_u8 *)0) png_error(png_ptr, "out of memory decoding PNG");
+        for (pass = 0; pass < passes; ++pass) {
+            for (y = 0U; y < height; ++y) {
+                png_read_row(png_ptr, (png_bytep)((fax_u8 *)scratch + (size_t)y * row_bytes), (png_bytep)0);
+            }
+        }
+        for (y = 0U; y < height; ++y) {
+            const fax_u8 *rptr;
+            rptr = (const fax_u8 *)scratch + (size_t)y * row_bytes;
+            if (channels == 1) {
+                for (x = 0U; x < width; ++x) fax_resampler_put_gray(&rs, x, y, rptr[x]);
+            } else {
+                for (x = 0U; x < width; ++x) {
+                    fax_resampler_put_rgb(&rs, x, y, rptr[x * 3U], rptr[x * 3U + 1U], rptr[x * 3U + 2U]);
+                }
+            }
+        }
+    } else {
+        scratch = (fax_u8 *)malloc(row_bytes);
+        if (scratch == (fax_u8 *)0) png_error(png_ptr, "out of memory decoding PNG row");
+        for (y = 0U; y < height; ++y) {
+            png_read_row(png_ptr, (png_bytep)scratch, (png_bytep)0);
+            if (channels == 1) {
+                for (x = 0U; x < width; ++x) fax_resampler_put_gray(&rs, x, y, ((const fax_u8 *)scratch)[x]);
+            } else {
+                for (x = 0U; x < width; ++x) {
+                    const fax_u8 *rptr;
+                    rptr = (const fax_u8 *)scratch + (size_t)x * 3U;
+                    fax_resampler_put_rgb(&rs, x, y, rptr[0], rptr[1], rptr[2]);
+                }
+            }
+        }
+    }
+    free((void *)scratch); scratch = (fax_u8 *)0;
+    png_read_end(png_ptr, info_ptr);
     png_destroy_read_struct(&png_ptr, &info_ptr, (png_infopp)0);
     fclose(file);
-    image->pixels = (fax_u8 *)pixels; image->width = (fax_index)width; image->height = (fax_index)height;
-    image->stride = (fax_index)width; image->format = FAX_IMAGE_PNG; image->selected_page = 0UL;
+    pixels = (fax_u8 *)0;
+    if (!fax_resampler_finish(&rs, &pixels, error, error_cap)) {
+        fax_resampler_free(&rs);
+        return 0;
+    }
+    image->pixels = pixels; image->width = rs.out_w; image->height = rs.out_h;
+    image->stride = rs.out_w; image->dpi_x = dpi_x; image->dpi_y = dpi_y;
+    image->format = FAX_IMAGE_PNG; image->selected_page = 0UL;
     return 1;
 }
 #endif
@@ -351,14 +731,19 @@ static void fax_jpeg_error_exit(j_common_ptr cinfo)
     longjmp(err->jump, 1);
 }
 
-static int fax_decode_jpeg(const char *path, fax_image *image, char *error, fax_index error_cap)
+static int fax_decode_jpeg(const char *path, const fax_image_load_options *opts,
+                           fax_image *image, char *error, fax_index error_cap)
 {
     FILE *file;
     struct jpeg_decompress_struct *cinfo;
     struct fax_jpeg_error_mgr jerr;
-    fax_u8 *volatile pixels;
+    fax_resampler rs;
+    fax_u8 *volatile row_buf;
+    fax_u8 *pixels;
     volatile int created;
-    size_t bytes;
+    double dpi_x, dpi_y;
+    size_t row_bytes;
+    unsigned long x, y;
     file = fopen(path, "rb");
     if (file == (FILE *)0) { fax_image_error(error, error_cap, "cannot open JPEG"); return 0; }
     cinfo = (struct jpeg_decompress_struct *)malloc(sizeof(*cinfo));
@@ -366,11 +751,13 @@ static int fax_decode_jpeg(const char *path, fax_image *image, char *error, fax_
         fclose(file); fax_image_error(error, error_cap, "out of memory creating JPEG decoder"); return 0;
     }
     memset(cinfo, 0, sizeof(*cinfo));
+    memset(&rs, 0, sizeof(rs));
     cinfo->err = jpeg_std_error(&jerr.pub);
     jerr.pub.error_exit = fax_jpeg_error_exit;
-    pixels = (fax_u8 *)0; created = 0;
+    row_buf = (fax_u8 *)0; created = 0;
     if (setjmp(jerr.jump)) {
-        free((void *)pixels);
+        free((void *)row_buf);
+        fax_resampler_free(&rs);
         if (created) jpeg_destroy_decompress(cinfo);
         free(cinfo); fclose(file);
         fax_image_error(error, error_cap, "JPEG decode failed (libjpeg)"); return 0;
@@ -381,38 +768,62 @@ static int fax_decode_jpeg(const char *path, fax_image *image, char *error, fax_
     if (cinfo->jpeg_color_space == JCS_CMYK || cinfo->jpeg_color_space == JCS_YCCK) {
         jpeg_destroy_decompress(cinfo); created = 0;
         free(cinfo); fclose(file);
-        fax_image_error(error, error_cap, "CMYK/YCCK JPEG is not supported by this grayscale adapter"); return 0;
+        fax_image_error(error, error_cap, "CMYK/YCCK JPEG is not supported by this adapter"); return 0;
     }
-    cinfo->out_color_space = JCS_GRAYSCALE;
+    cinfo->out_color_space = (cinfo->jpeg_color_space == JCS_GRAYSCALE) ? JCS_GRAYSCALE : JCS_RGB;
     jpeg_start_decompress(cinfo);
-    if (cinfo->output_components != 1 || cinfo->output_width == 0UL ||
-        cinfo->output_height == 0UL || cinfo->output_width > ULONG_MAX / cinfo->output_height)
+    if ((cinfo->output_components != 1 && cinfo->output_components != 3) ||
+        cinfo->output_width == 0UL || cinfo->output_height == 0UL ||
+        cinfo->output_width > ULONG_MAX / cinfo->output_height)
         ERREXIT(cinfo, JERR_IMAGE_TOO_BIG);
-    bytes = (size_t)(cinfo->output_width * cinfo->output_height);
-    if ((fax_index)bytes != cinfo->output_width * cinfo->output_height)
-        ERREXIT(cinfo, JERR_IMAGE_TOO_BIG);
-    pixels = (fax_u8 *)malloc(bytes);
-    if (pixels == (fax_u8 *)0) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
+    dpi_x = 0.0; dpi_y = 0.0;
+    if (cinfo->density_unit == 1) {
+        dpi_x = (double)cinfo->X_density; dpi_y = (double)cinfo->Y_density;
+    } else if (cinfo->density_unit == 2) {
+        dpi_x = (double)cinfo->X_density * 2.54;
+        dpi_y = (double)cinfo->Y_density * 2.54;
+    }
+    if (!fax_resampler_init(&rs, (unsigned long)cinfo->output_width,
+                            (unsigned long)cinfo->output_height,
+                            dpi_x, dpi_y, opts, error, error_cap)) {
+        jpeg_destroy_decompress(cinfo); created = 0;
+        free(cinfo); fclose(file);
+        return 0;
+    }
+    row_bytes = (size_t)cinfo->output_width * (size_t)cinfo->output_components;
+    row_buf = (fax_u8 *)malloc(row_bytes);
+    if (row_buf == (fax_u8 *)0) ERREXIT(cinfo, JERR_OUT_OF_MEMORY);
     while (cinfo->output_scanline < cinfo->output_height) {
         JSAMPROW row;
-        row = (JSAMPROW)((fax_u8 *)pixels + (size_t)cinfo->output_scanline * (size_t)cinfo->output_width);
+        y = (unsigned long)cinfo->output_scanline;
+        row = (JSAMPROW)row_buf;
         jpeg_read_scanlines(cinfo, &row, 1U);
+        if (cinfo->output_components == 1) {
+            for (x = 0UL; x < (unsigned long)cinfo->output_width; ++x) {
+                fax_resampler_put_gray(&rs, x, y, ((const fax_u8 *)row_buf)[x]);
+            }
+        } else {
+            for (x = 0UL; x < (unsigned long)cinfo->output_width; ++x) {
+                const fax_u8 *p;
+                p = (const fax_u8 *)row_buf + (size_t)x * 3U;
+                fax_resampler_put_rgb(&rs, x, y, p[0], p[1], p[2]);
+            }
+        }
     }
-    image->dpi_x = 0.0; image->dpi_y = 0.0;
-    if (cinfo->density_unit == 1) {
-        image->dpi_x = (double)cinfo->X_density; image->dpi_y = (double)cinfo->Y_density;
-    } else if (cinfo->density_unit == 2) {
-        image->dpi_x = (double)cinfo->X_density * 2.54;
-        image->dpi_y = (double)cinfo->Y_density * 2.54;
-    }
-    image->width = cinfo->output_width; image->height = cinfo->output_height;
-    image->stride = cinfo->output_width;
+    free((void *)row_buf); row_buf = (fax_u8 *)0;
     jpeg_finish_decompress(cinfo); jpeg_destroy_decompress(cinfo); created = 0;
     free(cinfo); fclose(file);
-    image->pixels = (fax_u8 *)pixels; image->format = FAX_IMAGE_JPEG; image->selected_page = 0UL;
+    pixels = (fax_u8 *)0;
+    if (!fax_resampler_finish(&rs, &pixels, error, error_cap)) {
+        fax_resampler_free(&rs);
+        return 0;
+    }
+    image->dpi_x = dpi_x; image->dpi_y = dpi_y;
+    image->width = rs.out_w; image->height = rs.out_h;
+    image->stride = rs.out_w;
+    image->pixels = pixels; image->format = FAX_IMAGE_JPEG; image->selected_page = 0UL;
     return 1;
 }
-
 #endif
 
 #ifdef FAX_WITH_TIFF
@@ -440,24 +851,31 @@ static unsigned long fax_tiff_get_sample(const unsigned char *row, unsigned long
     return 0UL;
 }
 
-static fax_u8 fax_tiff_convert_pixel(const unsigned char *row, unsigned long x,
-                                     unsigned int bits, unsigned int samples,
-                                     unsigned int photo, unsigned int alpha_mode,
-                                     unsigned short *red_map, unsigned short *green_map,
-                                     unsigned short *blue_map)
+static void fax_tiff_read_pixel_rgb(const unsigned char *row, unsigned long x,
+                                    unsigned int bits, unsigned int samples,
+                                    unsigned int photo, unsigned int alpha_mode,
+                                    unsigned short *red_map, unsigned short *green_map,
+                                    unsigned short *blue_map,
+                                    unsigned int *out_r, unsigned int *out_g,
+                                    unsigned int *out_b)
 {
     unsigned long r, g, b, a, idx;
     if (photo == PHOTOMETRIC_PALETTE) {
         idx = fax_tiff_get_sample(row, x, 0U, bits, samples);
-        r = red_map[idx] / 257UL; g = green_map[idx] / 257UL; b = blue_map[idx] / 257UL;
-        return fax_rgb_gray((unsigned int)r, (unsigned int)g, (unsigned int)b);
+        *out_r = (unsigned int)(red_map[idx] / 257UL);
+        *out_g = (unsigned int)(green_map[idx] / 257UL);
+        *out_b = (unsigned int)(blue_map[idx] / 257UL);
+        return;
     }
     if (photo == PHOTOMETRIC_MINISWHITE || photo == PHOTOMETRIC_MINISBLACK) {
         r = fax_tiff_get_sample(row, x, 0U, bits, samples);
         if (bits == 1U) r = r ? 255UL : 0UL;
         else r = fax_tiff_sample_to_u8(r, bits);
         if (photo == PHOTOMETRIC_MINISWHITE) r = 255UL - r;
-        return (fax_u8)r;
+        *out_r = (unsigned int)r;
+        *out_g = (unsigned int)r;
+        *out_b = (unsigned int)r;
+        return;
     }
     r = fax_tiff_sample_to_u8(fax_tiff_get_sample(row, x, 0U, bits, samples), bits);
     g = fax_tiff_sample_to_u8(fax_tiff_get_sample(row, x, 1U, bits, samples), bits);
@@ -475,10 +893,13 @@ static fax_u8 fax_tiff_convert_pixel(const unsigned char *row, unsigned long x,
             b = (b * a + 255UL * (255UL - a) + 127UL) / 255UL;
         }
     }
-    return fax_rgb_gray((unsigned int)r, (unsigned int)g, (unsigned int)b);
+    *out_r = (unsigned int)r;
+    *out_g = (unsigned int)g;
+    *out_b = (unsigned int)b;
 }
 
 static int fax_decode_tiff(const char *path, unsigned long page_index,
+                           const fax_image_load_options *opts,
                            fax_image *image, char *error, fax_index error_cap)
 {
     TIFF *tif;
@@ -487,9 +908,11 @@ static int fax_decode_tiff(const char *path, unsigned long page_index,
     uint16_t extra_count, *extra_types;
     unsigned int alpha;
     float xres, yres;
+    double dpi_x, dpi_y;
     unsigned long output_width, output_height;
     unsigned short *red_map, *green_map, *blue_map;
     size_t bytes;
+    fax_resampler rs;
     fax_u8 *pixels;
     unsigned char *buffer;
     tmsize_t buffer_size;
@@ -541,44 +964,55 @@ static int fax_decode_tiff(const char *path, unsigned long page_index,
     if (!fax_image_size(output_width, output_height, &bytes)) {
         TIFFClose(tif); fax_image_error(error, error_cap, "invalid oriented TIFF dimensions"); return 0;
     }
-    pixels = (fax_u8 *)malloc(bytes);
-    if (pixels == (fax_u8 *)0) { TIFFClose(tif); fax_image_error(error, error_cap, "out of memory decoding TIFF"); return 0; }
+    if (res_unit == RESUNIT_CENTIMETER) { xres = (float)(xres * 2.54); yres = (float)(yres * 2.54); }
+    if (res_unit != RESUNIT_INCH && res_unit != RESUNIT_CENTIMETER) { xres = 0.0F; yres = 0.0F; }
+    if (orientation >= ORIENTATION_LEFTTOP) {
+        dpi_x = (double)yres; dpi_y = (double)xres;
+    } else {
+        dpi_x = (double)xres; dpi_y = (double)yres;
+    }
+    if (!fax_resampler_init(&rs, output_width, output_height, dpi_x, dpi_y, opts, error, error_cap)) {
+        TIFFClose(tif); return 0;
+    }
     tiled = TIFFIsTiled(tif);
     if (!tiled) {
         buffer_size = TIFFScanlineSize(tif);
-        if (buffer_size <= 0) { free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF scanline size"); return 0; }
+        if (buffer_size <= 0) { fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF scanline size"); return 0; }
         buffer = (unsigned char *)_TIFFmalloc(buffer_size);
-        if (buffer == (unsigned char *)0) { free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "out of memory decoding TIFF scanline"); return 0; }
+        if (buffer == (unsigned char *)0) { fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "out of memory decoding TIFF scanline"); return 0; }
         for (y = 0UL; y < height; ++y) {
             if (TIFFReadScanline(tif, buffer, (uint32_t)y, 0) < 0) {
-                _TIFFfree(buffer); free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "TIFF scanline decompression failed"); return 0;
+                _TIFFfree(buffer); fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "TIFF scanline decompression failed"); return 0;
             }
             for (x = 0UL; x < width; ++x) {
                 unsigned long dest_x, dest_y;
+                unsigned int r, g, b;
                 fax_orient_xy(orientation, width, height, x, y, &dest_x, &dest_y);
-                pixels[dest_y * output_width + dest_x] = fax_tiff_convert_pixel(buffer, x, bits, samples, photo, alpha, red_map, green_map, blue_map);
+                fax_tiff_read_pixel_rgb(buffer, x, bits, samples, photo, alpha,
+                                        red_map, green_map, blue_map, &r, &g, &b);
+                fax_resampler_put_rgb(&rs, dest_x, dest_y, r, g, b);
             }
         }
         _TIFFfree(buffer);
     } else {
         if (!TIFFGetField(tif, TIFFTAG_TILEWIDTH, &tile_width) || !TIFFGetField(tif, TIFFTAG_TILELENGTH, &tile_height) ||
             tile_width == 0U || tile_height == 0U) {
-            free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile dimensions"); return 0;
+            fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile dimensions"); return 0;
         }
         buffer_size = TIFFTileSize(tif);
-        if (buffer_size <= 0) { free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile size"); return 0; }
+        if (buffer_size <= 0) { fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile size"); return 0; }
         buffer = (unsigned char *)_TIFFmalloc(buffer_size);
-        if (buffer == (unsigned char *)0) { free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "out of memory decoding TIFF tile"); return 0; }
+        if (buffer == (unsigned char *)0) { fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "out of memory decoding TIFF tile"); return 0; }
         for (y = 0UL; y < height; y += tile_height) {
             for (x = 0UL; x < width; x += tile_width) {
                 unsigned long ty;
                 tmsize_t tile_row_size;
                 if (TIFFReadTile(tif, buffer, (uint32_t)x, (uint32_t)y, 0, 0) < 0) {
-                    _TIFFfree(buffer); free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "TIFF tile decompression failed"); return 0;
+                    _TIFFfree(buffer); fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "TIFF tile decompression failed"); return 0;
                 }
                 tile_row_size = TIFFTileRowSize(tif);
                 if (tile_row_size <= 0 || (uint64_t)tile_row_size * (uint64_t)tile_height > (uint64_t)buffer_size) {
-                    _TIFFfree(buffer); free(pixels); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile row size"); return 0;
+                    _TIFFfree(buffer); fax_resampler_free(&rs); TIFFClose(tif); fax_image_error(error, error_cap, "invalid TIFF tile row size"); return 0;
                 }
                 for (ty = 0UL; ty < tile_height && y + ty < height; ++ty) {
                     unsigned long tx;
@@ -586,8 +1020,11 @@ static int fax_decode_tiff(const char *path, unsigned long page_index,
                     tile_row = buffer + (size_t)ty * (size_t)tile_row_size;
                     for (tx = 0UL; tx < tile_width && x + tx < width; ++tx) {
                         unsigned long dest_x, dest_y;
+                        unsigned int r, g, b;
                         fax_orient_xy(orientation, width, height, x + tx, y + ty, &dest_x, &dest_y);
-                        pixels[dest_y * output_width + dest_x] = fax_tiff_convert_pixel(tile_row, tx, bits, samples, photo, alpha, red_map, green_map, blue_map);
+                        fax_tiff_read_pixel_rgb(tile_row, tx, bits, samples, photo, alpha,
+                                                red_map, green_map, blue_map, &r, &g, &b);
+                        fax_resampler_put_rgb(&rs, dest_x, dest_y, r, g, b);
                     }
                 }
             }
@@ -595,14 +1032,15 @@ static int fax_decode_tiff(const char *path, unsigned long page_index,
         _TIFFfree(buffer);
     }
     TIFFClose(tif);
-    image->pixels = pixels; image->width = output_width; image->height = output_height; image->stride = output_width;
-    if (res_unit == RESUNIT_CENTIMETER) { xres = (float)(xres * 2.54); yres = (float)(yres * 2.54); }
-    if (res_unit != RESUNIT_INCH && res_unit != RESUNIT_CENTIMETER) { xres = 0.0F; yres = 0.0F; }
-    if (orientation >= ORIENTATION_LEFTTOP) {
-        image->dpi_x = (double)yres; image->dpi_y = (double)xres;
-    } else {
-        image->dpi_x = (double)xres; image->dpi_y = (double)yres;
+    pixels = (fax_u8 *)0;
+    if (!fax_resampler_finish(&rs, &pixels, error, error_cap)) {
+        fax_resampler_free(&rs);
+        return 0;
     }
+    image->pixels = pixels; image->width = rs.out_w; image->height = rs.out_h;
+    image->stride = rs.out_w;
+    image->dpi_x = dpi_x;
+    image->dpi_y = dpi_y;
     image->format = FAX_IMAGE_TIFF; image->selected_page = page_index;
     return 1;
 }
@@ -627,9 +1065,52 @@ void FAX_CALL fax_image_release(fax_image *image)
     memset(image, 0, sizeof(*image));
 }
 
-int FAX_CALL fax_image_load_file(const char *path, unsigned long page_index,
-                                 fax_image *image, char *error_text,
-                                 fax_index error_capacity)
+int FAX_CALL fax_image_get_page_count(const char *path, unsigned long *page_count,
+                                      char *error_text, fax_index error_capacity)
+{
+    FILE *file;
+    unsigned char signature[8];
+    size_t got;
+    if (path == (const char *)0 || page_count == (unsigned long *)0) {
+        fax_image_error(error_text, error_capacity, "invalid page count arguments");
+        return 0;
+    }
+    *page_count = 0UL;
+    if (error_text != (char *)0 && error_capacity > 0UL) error_text[0] = '\0';
+    file = fopen(path, "rb");
+    if (file == (FILE *)0) {
+        fax_image_error(error_text, error_capacity, "cannot open input file");
+        return 0;
+    }
+    got = fread(signature, 1U, sizeof(signature), file);
+    fclose(file);
+    if (got >= 4U && ((signature[0] == 'I' && signature[1] == 'I' && signature[2] == 42U && signature[3] == 0U) ||
+                       (signature[0] == 'M' && signature[1] == 'M' && signature[2] == 0U && signature[3] == 42U))) {
+#ifdef FAX_WITH_TIFF
+        TIFF *tif;
+        tdir_t count;
+        tif = TIFFOpen(path, "rb");
+        if (tif == (TIFF *)0) {
+            fax_image_error(error_text, error_capacity, "cannot open TIFF");
+            return 0;
+        }
+        count = TIFFNumberOfDirectories(tif);
+        TIFFClose(tif);
+        *page_count = (count > 0) ? (unsigned long)count : 1UL;
+        return 1;
+#else
+        fax_image_error(error_text, error_capacity, "TIFF support not compiled in");
+        return 0;
+#endif
+    }
+    *page_count = 1UL;
+    return 1;
+}
+
+int FAX_CALL fax_image_load_file_ex(const char *path, unsigned long page_index,
+                                    const fax_image_load_options *options,
+                                    fax_image *image, char *error_text,
+                                    fax_index error_capacity)
 {
     FILE *file;
     unsigned char signature[8];
@@ -647,28 +1128,28 @@ int FAX_CALL fax_image_load_file(const char *path, unsigned long page_index,
     result = 0;
     if (got >= 2U && signature[0] == 'P' && (signature[1] == '5' || signature[1] == '2')) {
         if (page_index != 0UL) { fax_image_error(error_text, error_capacity, "page selection is only valid for TIFF"); return 0; }
-        result = fax_decode_pgm(path, image, error_text, error_capacity);
+        result = fax_decode_pgm(path, options, image, error_text, error_capacity);
     } else if (got >= 2U && signature[0] == 'B' && signature[1] == 'M') {
         if (page_index != 0UL) { fax_image_error(error_text, error_capacity, "page selection is only valid for TIFF"); return 0; }
-        result = fax_decode_bmp(path, image, error_text, error_capacity);
+        result = fax_decode_bmp(path, options, image, error_text, error_capacity);
     } else if (got >= 8U && signature[0] == 137U && signature[1] == 80U && signature[2] == 78U && signature[3] == 71U && signature[4] == 13U && signature[5] == 10U && signature[6] == 26U && signature[7] == 10U) {
 #ifdef FAX_WITH_PNG
         if (page_index != 0UL) { fax_image_error(error_text, error_capacity, "page selection is only valid for TIFF"); return 0; }
-        result = fax_decode_png(path, image, error_text, error_capacity);
+        result = fax_decode_png(path, options, image, error_text, error_capacity);
 #else
         fax_image_error(error_text, error_capacity, "PNG support not compiled in (build with FAX_WITH_PNG and libpng)");
 #endif
     } else if (got >= 2U && signature[0] == 0xffU && signature[1] == 0xd8U) {
 #ifdef FAX_WITH_JPEG
         if (page_index != 0UL) { fax_image_error(error_text, error_capacity, "page selection is only valid for TIFF"); return 0; }
-        result = fax_decode_jpeg(path, image, error_text, error_capacity);
+        result = fax_decode_jpeg(path, options, image, error_text, error_capacity);
 #else
         fax_image_error(error_text, error_capacity, "JPEG support not compiled in (build with FAX_WITH_JPEG and libjpeg)");
 #endif
     } else if (got >= 4U && ((signature[0] == 'I' && signature[1] == 'I' && signature[2] == 42U && signature[3] == 0U) ||
                              (signature[0] == 'M' && signature[1] == 'M' && signature[2] == 0U && signature[3] == 42U))) {
 #ifdef FAX_WITH_TIFF
-        result = fax_decode_tiff(path, page_index, image, error_text, error_capacity);
+        result = fax_decode_tiff(path, page_index, options, image, error_text, error_capacity);
 #else
         fax_image_error(error_text, error_capacity, "TIFF support not compiled in (build with FAX_WITH_TIFF and libtiff)");
 #endif
@@ -676,4 +1157,13 @@ int FAX_CALL fax_image_load_file(const char *path, unsigned long page_index,
         fax_image_error(error_text, error_capacity, "unknown image format (supported: PGM, BMP, and enabled PNG/JPEG/TIFF)");
     }
     return result;
+}
+
+int FAX_CALL fax_image_load_file(const char *path, unsigned long page_index,
+                                 fax_image *image, char *error_text,
+                                 fax_index error_capacity)
+{
+    return fax_image_load_file_ex(path, page_index,
+                                  (const fax_image_load_options *)0,
+                                  image, error_text, error_capacity);
 }

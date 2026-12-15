@@ -31,10 +31,12 @@ venv/
 
 # vcpkg installed dependencies
 vcpkg_installed/
-deps_vs2005/
 
 # Editor and OS files
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+deps_vs2005/
+*.bak
