@@ -10,6 +10,8 @@
 > }
 > ```
 
+# 인코딩 변환 안 하고 VB5 열면 즉시 깨지고 복구 불가
+
 # Fax C Portable Engine — complete first implementation
 
 This project provides a portable C89 grayscale-to-1-bit fax processing engine, a Python-based source generator for multiple compiler targets, and a Windows GUI application written in Visual Basic 5 (VB5).
