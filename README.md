@@ -5,7 +5,7 @@
 >
 > ```powershell
 > Get-ChildItem vb\*.frm, vb\*.bas | ForEach-Object {
->   $t = Get-Content$_.FullName -Raw -Encoding UTF8
+>   $t = Get-Content $_.FullName -Raw -Encoding UTF8
 >   [IO.File]::WriteAllText($_.FullName, $t, [Text.Encoding]::GetEncoding(949))
 > }
 > ```
