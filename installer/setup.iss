@@ -1,7 +1,7 @@
 ﻿[Setup]
 ; 프로그램 기본 정보 (.vbp 기준)
 AppName=getfax
-AppVersion=1.0.0
+AppVersion=1.1.0
 AppPublisher=이도원
 AppComments=복잡한 컬러와 무늬가 있는 문서를 최대한 보존하여 팩스용 이미지로 만듭니다.
 DefaultDirName={autopf}\getfax
@@ -34,7 +34,7 @@ Source: "comctl32.ocx"; DestDir: "{sys}"; Flags: restartreplace sharedfile regse
 Source: "getfax110.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "getfax110.pdb"; DestDir: "{app}"; Flags: ignoreversion
 
-; 3. 백엔드 엔진 3종 및 PDB (실행 시 getfax.exe가 OS/AVX2 감지 후 자동 선택)
+; 3. 백엔드 엔진 3종 및 PDB (실행 시 getfax110.exe가 OS/AVX2 감지 후 자동 선택)
 Source: "faxeng32.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "faxeng32.pdb"; DestDir: "{app}"; Flags: ignoreversion
 Source: "faxeng64.exe"; DestDir: "{app}"; Flags: ignoreversion
