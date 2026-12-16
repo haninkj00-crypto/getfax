@@ -91,6 +91,7 @@ typedef struct fax_engine_workspace {
     fax_search_entry FAX_WORK_QUAL *candidate_entries;
     fax_u32 FAX_WORK_QUAL *strip_offsets;
     fax_u32 FAX_WORK_QUAL *strip_byte_counts;
+    fax_u8 FAX_WORK_QUAL *local_dark_blur_cache; /* optional, width*height bytes, main workspace only */
     fax_index capacity_pixels;
     fax_index capacity_width;
     fax_index capacity_height;
@@ -116,7 +117,8 @@ typedef struct fax_optimizer_options {
     /*
      * Optional extra workspaces for parallel candidate evaluation.  Each one
      * needs every buffer of the main workspace except detail_ref (shared,
-     * read-only), candidate_entries and the TIFF strip arrays.  With
+     * read-only), local_dark_blur_cache (optional, shared, read-only),
+     * candidate_entries and the TIFF strip arrays.  With
      * extra_count == 0 (or a build without threads) evaluation is serial.
      * Results are identical for any thread count.  The candidate and progress
      * callbacks are invoked under a lock, possibly from worker threads.
@@ -137,6 +139,9 @@ typedef int (FAX_CALL *fax_tiff_write_callback)(
  * clahe_maps requires FAX_CLAHE_MAP_BYTES bytes; gaussian_kernel requires
  * FAX_GAUSSIAN_MAX_RADIUS+1 fax_f32 elements; candidate_entries requires
  * candidate_capacity entries; TIFF strip arrays require height fax_u32 values.
+ * local_dark_blur_cache is optional (may be NULL) and only read from the main
+ * optimizer workspace; when supplied, it requires width*height bytes and caches
+ * one rounded local-dark blur at a time (shared read-only across workers).
  */
  fax_engine_status FAX_CALL fax_engine_validate_workspace(
     fax_index width, fax_index height,

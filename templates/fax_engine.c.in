@@ -276,11 +276,11 @@ static void fax_apply_gamma(fax_const_work_u8_ptr source, fax_index source_strid
     }
 }
 
-fax_engine_status FAX_CALL fax_local_dark_enhance(
+static fax_engine_status fax_local_dark_enhance_internal(
     fax_src_ptr gray, fax_index width, fax_index height, fax_index stride,
     double sigma, double strength, double floor_value, double gamma,
     fax_dst_ptr destination, fax_index destination_stride,
-    fax_engine_workspace *workspace)
+    fax_engine_workspace *workspace, fax_const_work_u8_ptr cached_blur)
 {
     fax_index x;
     fax_index y;
@@ -294,25 +294,51 @@ fax_engine_status FAX_CALL fax_local_dark_enhance(
         floor_value < 0.0 || gamma <= 0.0) return FAX_ENGINE_INVALID_ARGUMENT;
     status = fax_engine_validate_workspace(width, height, workspace);
     if (status != FAX_ENGINE_OK) return status;
-    status = fax_gaussian_blur_u8_f32(gray, workspace->reconstruction,
-        workspace->work_tmp, width, height, stride, width, sigma, 0,
-        workspace->gaussian_kernel, FAX_GAUSSIAN_MAX_RADIUS + 1UL);
-    if (status != FAX_ENGINE_OK) return status;
-    for (y = 0UL; y < height; ++y) {
-        for (x = 0UL; x < width; ++x) {
-            pos = y * width + x;
-            diff = (double)workspace->reconstruction[pos] - (double)gray[y * stride + x];
-            if (diff < 0.0) diff = 0.0;
-            diff -= floor_value;
-            if (diff < 0.0) diff = 0.0;
-            value = (double)gray[y * stride + x] - strength * diff;
-            value = fax_clamp_double(fax_round_even(value), 0.0, 255.0);
-            workspace->base_image[pos] = (fax_u8)value;
+    if (cached_blur == (fax_const_work_u8_ptr)0) {
+        status = fax_gaussian_blur_u8_f32(gray, workspace->reconstruction,
+            workspace->work_tmp, width, height, stride, width, sigma, 0,
+            workspace->gaussian_kernel, FAX_GAUSSIAN_MAX_RADIUS + 1UL);
+        if (status != FAX_ENGINE_OK) return status;
+        for (y = 0UL; y < height; ++y) {
+            for (x = 0UL; x < width; ++x) {
+                pos = y * width + x;
+                diff = (double)workspace->reconstruction[pos] - (double)gray[y * stride + x];
+                if (diff < 0.0) diff = 0.0;
+                diff -= floor_value;
+                if (diff < 0.0) diff = 0.0;
+                value = (double)gray[y * stride + x] - strength * diff;
+                value = fax_clamp_double(fax_round_even(value), 0.0, 255.0);
+                workspace->base_image[pos] = (fax_u8)value;
+            }
+        }
+    } else {
+        for (y = 0UL; y < height; ++y) {
+            for (x = 0UL; x < width; ++x) {
+                pos = y * width + x;
+                diff = (double)cached_blur[pos] - (double)gray[y * stride + x];
+                if (diff < 0.0) diff = 0.0;
+                diff -= floor_value;
+                if (diff < 0.0) diff = 0.0;
+                value = (double)gray[y * stride + x] - strength * diff;
+                value = fax_clamp_double(fax_round_even(value), 0.0, 255.0);
+                workspace->base_image[pos] = (fax_u8)value;
+            }
         }
     }
     fax_apply_gamma(workspace->base_image, width, destination,
                     destination_stride, width, height, gamma);
     return FAX_ENGINE_OK;
+}
+
+fax_engine_status FAX_CALL fax_local_dark_enhance(
+    fax_src_ptr gray, fax_index width, fax_index height, fax_index stride,
+    double sigma, double strength, double floor_value, double gamma,
+    fax_dst_ptr destination, fax_index destination_stride,
+    fax_engine_workspace *workspace)
+{
+    return fax_local_dark_enhance_internal(gray, width, height, stride,
+        sigma, strength, floor_value, gamma, destination, destination_stride,
+        workspace, (fax_const_work_u8_ptr)0);
 }
 
 static void fax_clahe_build_maps(fax_src_ptr gray, fax_index width,
@@ -796,7 +822,8 @@ static fax_engine_status fax_add_simple(fax_engine_workspace *workspace,
 static fax_engine_status fax_render_internal(
     fax_src_ptr gray, fax_index width, fax_index height, fax_index stride,
     const fax_candidate *candidate, fax_engine_workspace *workspace,
-    fax_dst_ptr binary, fax_index binary_stride)
+    fax_dst_ptr binary, fax_index binary_stride,
+    fax_const_work_u8_ptr local_dark_blur_cache)
 {
     fax_index y;
     fax_engine_status status;
@@ -810,9 +837,10 @@ static fax_engine_status fax_render_internal(
         fax_apply_gamma(workspace->base_image, width, workspace->base_image,
                         width, width, height, candidate->gamma);
     } else if (candidate->family == FAX_FAMILY_LOCAL_DARK) {
-        status = fax_local_dark_enhance(gray, width, height, stride,
+        status = fax_local_dark_enhance_internal(gray, width, height, stride,
             candidate->sigma_px, candidate->strength, candidate->floor_value,
-            candidate->gamma, workspace->base_image, width, workspace);
+            candidate->gamma, workspace->base_image, width, workspace,
+            local_dark_blur_cache);
         if (status != FAX_ENGINE_OK) return status;
     } else if (candidate->family == FAX_FAMILY_CLAHE) {
         status = fax_clahe_enhance(gray, width, height, stride,
@@ -842,7 +870,8 @@ fax_engine_status FAX_CALL fax_render_candidate(
     status = fax_engine_validate_workspace(width, height, workspace);
     if (status != FAX_ENGINE_OK) return status;
     return fax_render_internal(gray, width, height, stride, candidate,
-                               workspace, binary, binary_stride);
+                               workspace, binary, binary_stride,
+                               (fax_const_work_u8_ptr)0);
 }
 
 static double fax_sigma_value(double sigma, int which)
@@ -1020,6 +1049,9 @@ typedef struct fax_eval_shared {
     fax_progress_callback progress;
     void *progress_context;
     fax_index estimated_total;
+    int filter_local_dark;
+    double target_sigma;
+    fax_const_work_u8_ptr blur_cache;
     fax_engine_status status;
     fax_mutex lock;
 } fax_eval_shared;
@@ -1028,6 +1060,14 @@ typedef struct fax_eval_worker {
     fax_eval_shared *shared;
     fax_engine_workspace workspace;
 } fax_eval_worker;
+
+static int fax_eval_matches_pass(const fax_eval_shared *shared,
+                                 int family, double sigma_px)
+{
+    if (shared->filter_local_dark == 0) return 1;
+    return family == FAX_FAMILY_LOCAL_DARK &&
+        fabs(sigma_px - shared->target_sigma) <= FAX_EPSILON;
+}
 
 /* Pulls candidates until none are left; used by every thread, also serially. */
 static void fax_eval_run(void *argument)
@@ -1049,7 +1089,12 @@ static void fax_eval_run(void *argument)
         }
         i = shared->next;
         while (i < shared->count &&
-               shared->main_workspace->candidate_entries[i].evaluated != 0) ++i;
+               (shared->main_workspace->candidate_entries[i].evaluated != 0 ||
+                !fax_eval_matches_pass(shared,
+                    shared->main_workspace->candidate_entries[i].params.family,
+                    shared->main_workspace->candidate_entries[i].params.sigma_px))) {
+            ++i;
+        }
         if (i >= shared->count) {
             shared->next = i;
             fax_mutex_unlock(&shared->lock);
@@ -1062,7 +1107,7 @@ static void fax_eval_run(void *argument)
         fax_mutex_unlock(&shared->lock);
         status = fax_render_internal(shared->gray, shared->width, shared->height,
             shared->stride, &result.params, &worker->workspace,
-            worker->workspace.binary_image, shared->width);
+            worker->workspace.binary_image, shared->width, shared->blur_cache);
         if (status == FAX_ENGINE_OK) {
             status = fax_score_internal(shared->gray, shared->width, shared->height,
                 shared->stride, worker->workspace.binary_image, shared->width,
@@ -1102,6 +1147,84 @@ static void fax_eval_run(void *argument)
     }
 }
 
+static fax_index fax_find_cached_sigma(
+    const fax_engine_workspace *workspace,
+    fax_index start, fax_index count, double *sigma_out)
+{
+    fax_index i;
+    fax_index j;
+    fax_index matches;
+    for (i = start; i < count; ++i) {
+        const fax_search_entry FAX_WORK_QUAL *entry;
+        entry = &workspace->candidate_entries[i];
+        if (entry->evaluated != 0 ||
+            entry->params.family != FAX_FAMILY_LOCAL_DARK ||
+            entry->params.sigma_px <= 0.0) {
+            continue;
+        }
+        matches = 0UL;
+        for (j = i; j < count; ++j) {
+            const fax_search_entry FAX_WORK_QUAL *other;
+            other = &workspace->candidate_entries[j];
+            if (other->evaluated == 0 &&
+                other->params.family == FAX_FAMILY_LOCAL_DARK &&
+                fabs(other->params.sigma_px - entry->params.sigma_px) <= FAX_EPSILON) {
+                ++matches;
+            }
+        }
+        if (matches >= 2UL) {
+            *sigma_out = entry->params.sigma_px;
+            return matches;
+        }
+    }
+    return 0UL;
+}
+
+static fax_engine_status fax_build_local_dark_blur_cache(
+    fax_src_ptr gray, fax_index width, fax_index height, fax_index stride,
+    double sigma, fax_engine_workspace *workspace, fax_work_u8_ptr cache)
+{
+    fax_index pos;
+    fax_index pixels;
+    double value;
+    fax_engine_status status;
+    status = fax_gaussian_blur_u8_f32(gray, workspace->reconstruction,
+        workspace->work_tmp, width, height, stride, width, sigma, 0,
+        workspace->gaussian_kernel, FAX_GAUSSIAN_MAX_RADIUS + 1UL);
+    if (status != FAX_ENGINE_OK) return status;
+    pixels = width * height;
+    for (pos = 0UL; pos < pixels; ++pos) {
+        value = fax_clamp_double(
+            fax_round_even((double)workspace->reconstruction[pos]), 0.0, 255.0);
+        cache[pos] = (fax_u8)value;
+    }
+    return FAX_ENGINE_OK;
+}
+
+static fax_engine_status fax_eval_dispatch(
+    fax_eval_shared *shared, fax_eval_worker *workers,
+    unsigned int max_workers, fax_index start, fax_index pass_count)
+{
+    fax_thread threads[FAX_MAX_THREADS];
+    unsigned int wanted;
+    unsigned int started;
+    unsigned int k;
+    if (pass_count == 0UL) return FAX_ENGINE_OK;
+    wanted = max_workers;
+    if ((fax_index)wanted > pass_count) wanted = (unsigned int)pass_count;
+    if (wanted < 1U) wanted = 1U;
+    shared->next = start;
+    shared->status = FAX_ENGINE_OK;
+    started = 0U;
+    for (k = 1U; k < wanted; ++k) {
+        if (fax_thread_start(&threads[started], fax_eval_run, &workers[k]) != 0) break;
+        ++started;
+    }
+    fax_eval_run(&workers[0]);   /* the calling thread works too */
+    for (k = 0U; k < started; ++k) fax_thread_join(&threads[k]);
+    return shared->status;
+}
+
 static fax_engine_status fax_evaluate_new(
     fax_src_ptr gray, fax_index width, fax_index height, fax_index stride,
     double recon_sigma, fax_engine_workspace *workspace,
@@ -1114,10 +1237,12 @@ static fax_engine_status fax_evaluate_new(
 {
     fax_eval_shared shared;
     fax_eval_worker workers[FAX_MAX_THREADS];
-    fax_thread threads[FAX_MAX_THREADS];
     unsigned int wanted;
     unsigned int k;
-    unsigned int started;
+    fax_index i;
+    fax_index pass_count;
+    fax_index remaining;
+    double target_sigma;
     fax_engine_status status;
     shared.gray = gray; shared.width = width; shared.height = height;
     shared.stride = stride; shared.recon_sigma = recon_sigma;
@@ -1129,6 +1254,9 @@ static fax_engine_status fax_evaluate_new(
     shared.progress = options->progress;
     shared.progress_context = options->progress_context;
     shared.estimated_total = estimated_total;
+    shared.filter_local_dark = 0;
+    shared.target_sigma = 0.0;
+    shared.blur_cache = (fax_const_work_u8_ptr)0;
     shared.status = FAX_ENGINE_OK;
     wanted = 1U;
     if (FAX_THREADS_AVAILABLE && options->extra_workspaces != (fax_engine_workspace *)0) {
@@ -1146,15 +1274,33 @@ static fax_engine_status fax_evaluate_new(
         if (status != FAX_ENGINE_OK) return status;
     }
     fax_mutex_init(&shared.lock);
-    started = 0U;
-    for (k = 1U; k < wanted; ++k) {
-        if (fax_thread_start(&threads[started], fax_eval_run, &workers[k]) != 0) break;
-        ++started;
+    status = FAX_ENGINE_OK;
+    if (workspace->local_dark_blur_cache != (fax_work_u8_ptr)0) {
+        for (;;) {
+            pass_count = fax_find_cached_sigma(workspace, start, count, &target_sigma);
+            if (pass_count == 0UL) break;
+            status = fax_build_local_dark_blur_cache(gray, width, height, stride,
+                target_sigma, workspace, workspace->local_dark_blur_cache);
+            if (status != FAX_ENGINE_OK) break;
+            shared.filter_local_dark = 1;
+            shared.target_sigma = target_sigma;
+            shared.blur_cache = workspace->local_dark_blur_cache;
+            status = fax_eval_dispatch(&shared, workers, wanted, start, pass_count);
+            if (status != FAX_ENGINE_OK) break;
+        }
     }
-    fax_eval_run(&workers[0]);   /* the calling thread works too */
-    for (k = 0U; k < started; ++k) fax_thread_join(&threads[k]);
+    if (status == FAX_ENGINE_OK) {
+        remaining = 0UL;
+        for (i = start; i < count; ++i) {
+            if (workspace->candidate_entries[i].evaluated == 0) ++remaining;
+        }
+        shared.filter_local_dark = 0;
+        shared.target_sigma = 0.0;
+        shared.blur_cache = (fax_const_work_u8_ptr)0;
+        status = fax_eval_dispatch(&shared, workers, wanted, start, remaining);
+    }
     fax_mutex_destroy(&shared.lock);
-    return shared.status;
+    return status;
 }
 
 fax_engine_status FAX_CALL fax_optimize(

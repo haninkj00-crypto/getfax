@@ -203,8 +203,9 @@ The engine does **not allocate memory**. The caller fills `fax_engine_workspace`
 | `gaussian_kernel` | `257` floats |
 | `candidate_entries` | 512 `fax_search_entry` records (optimizer only) |
 | `strip_offsets`, `strip_byte_counts` | `height` `fax_u32` values each (TIFF only) |
+| `local_dark_blur_cache` | `width * height` bytes (optional, may be `NULL`; main optimizer workspace only) |
 
-Image-sized workspace use is approximately **11 bytes per pixel** (1 + 4 + 4 + 1 + 1), excluding row buffers, CLAHE maps, candidate records and TIFF strip tables. A 1728x2292 raster therefore needs about 43.6 MB of image-sized work memory. `fax_engine_test.c` uses `malloc` for convenience; the engine itself does not allocate.
+Image-sized workspace use is approximately **11 bytes per pixel** (1 + 4 + 4 + 1 + 1), excluding row buffers, CLAHE maps, candidate records and TIFF strip tables. A 1728x2292 raster therefore needs about 43.6 MB (41.5 MiB) of image-sized work memory; enabling the optional single-slot `local_dark_blur_cache` adds 1 byte per pixel (about 4.0 MB / 3.8 MiB) on the main workspace only. `fax_engine_test.c` uses `malloc` for convenience; the engine itself does not allocate.
 
 The two-row Floyd–Steinberg streaming interface in `fax_core.h` remains available separately. It is useful when the input is already enhanced and only dithering is required. The current complete local-dark/CLAHE search still uses image-sized buffers; a fully row-streaming version of those operations is not claimed.
 

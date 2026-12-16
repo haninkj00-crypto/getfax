@@ -152,9 +152,9 @@ Private Sub cmdOK_Click()
 End Sub
 
 Private Sub Form_Load()
-    Me.Caption = App.Title & " 정보"
-    lblVersion.Caption = "버전 " & App.Major & "." & App.Minor & "." & App.Revision & " (2026-12-15)"
-    lblTitle.Caption = App.Title
+    Me.Caption = App.title & " 정보"
+    lblVersion.Caption = "버전 " & App.Major & "." & App.Minor & "." & App.Revision & " (2026-12-16)"
+    lblTitle.Caption = App.title
 End Sub
 
 Public Sub StartSysInfo()
@@ -240,4 +240,3 @@ GetKeyError:      ' Cleanup After An Error Has Occured...
     GetKeyValue = False                                     ' Return Failure
     rc = RegCloseKey(hKey)                                  ' Close Registry Key
 End Function
-

@@ -13,8 +13,8 @@ Begin VB.Form frmProgress
    MinButton       =   0   'False
    ScaleHeight     =   2700
    ScaleWidth      =   5400
-   ShowInTaskbar   =   0   'False
-   StartUpPosition =   1  'CenterOwner
+   ShowInTaskbar   =   -1  'True
+   StartUpPosition =   2  'CenterScreen
    Begin ComctlLib.ProgressBar prgBar 
       Height          =   375
       Left            =   240
@@ -124,13 +124,17 @@ Private Const PROGRESS_RECORD As Long = 34   ' 변환기가 쓰는 고정 길이
 Private Const RUN_OK As Long = 0
 Private Const RUN_FAILED As Long = 1
 Private Const RUN_CANCELLED As Long = 2
+Private Const MAX_PARAM_LINES As Long = 8
+Private Const MAX_PARAM_CHARS As Long = 600
 
 Private mSource As String
 Private mOutput As String
 Private mMode As String
-Private mFirstPage As Long
-Private mLastPage As Long
+Private mPages() As Long
+Private mPageCount As Long
+Private mMergeOutput As Boolean
 Private mOptionArgs As String
+Private mTempSeq As Long
 Private mStarted As Boolean
 Private mRunning As Boolean
 Private mCancel As Boolean
@@ -142,24 +146,43 @@ Private mLastTimeUpdate As Long
 Private mFailText As String
 
 ' 변환할 내용을 정하고, 호출한 쪽에서 Show vbModal로 띄웁니다.
-Public Sub Setup(ByVal sourceFile As String, ByVal outputFile As String, _
-                 ByVal mode As String, ByVal firstPage As Long, ByVal lastPage As Long)
+Public Sub SetupJob(ByVal sourceFile As String, ByVal outputFile As String, _
+                    ByVal mode As String, ByVal mergeOutput As Boolean)
+    Dim i As Long
     mSource = sourceFile
     mOutput = outputFile
     mMode = mode
-    mFirstPage = firstPage
-    mLastPage = lastPage
+    mPageCount = gJobPageCount
+    mMergeOutput = mergeOutput
+    If mPageCount > 0 Then
+        ReDim mPages(1 To mPageCount)
+        For i = 1 To mPageCount
+            mPages(i) = gJobPages(i)
+        Next i
+    End If
     mOptionArgs = ""
     If mode = "apply" Then mOptionArgs = BuildOptionArgs()
+    gJobSuccess = False
+    gJobCancelled = False
+    gJobMessage = ""
+    gJobParamsSummary = ""
+End Sub
+
+Public Sub Setup(ByVal sourceFile As String, ByVal outputFile As String, _
+                 ByVal mode As String, ByVal firstPage As Long, ByVal lastPage As Long)
+    SetJobPageRange firstPage, lastPage
+    SetupJob sourceFile, outputFile, mode, CanMergeOutputFormat()
 End Sub
 
 Private Sub Form_Load()
     mStarted = False
     mRunning = False
     mCancel = False
+    mTempSeq = 0
     gJobSuccess = False
     gJobCancelled = False
     gJobMessage = ""
+    gJobParamsSummary = ""
     lblPage.Caption = ""
     lblDetail.Caption = "이미지 준비 중"
     lblTime.Caption = "경과 00:00   남은 시간 계산 중"
@@ -193,6 +216,7 @@ Private Sub RequestCancel()
 End Sub
 
 Private Sub RunJob()
+    Dim idx As Long
     Dim pageIndex As Long
     Dim total As Long
     Dim prefix As String
@@ -200,37 +224,122 @@ Private Sub RunJob()
     Dim generated As String
     Dim result As Long
     Dim saved As Long
-    total = mLastPage - mFirstPage + 1
+    Dim doMerge As Boolean
+    Dim tempOutputs() As String
+    Dim tempCount As Long
+    Dim mergePrefix As String
+    Dim listFile As String
+    Dim mergedTemp As String
+    Dim lf As Integer
+    Dim writeErr As Long
+    Dim lineSummary As String
+    Dim paramsSummary As String
+    Dim summaryCount As Long
+    Dim summaryOmitted As Long
+    total = mPageCount
+    If total <= 0 Then
+        gJobMessage = "변환할 페이지가 없습니다."
+        Exit Sub
+    End If
+    doMerge = (mMergeOutput And CanMergeOutputFormat() And total > 1)
+    If doMerge Then ReDim tempOutputs(1 To total)
     mStartTick = GetTickCount()
     mLastTimeUpdate = 0
     mRunning = True
-    For pageIndex = mFirstPage To mLastPage
-        mPagesDone = pageIndex - mFirstPage
+    result = RUN_OK
+    For idx = 1 To total
+        pageIndex = mPages(idx)
+        mPagesDone = idx - 1
         mPageFraction = 0
-        lblPage.Caption = "페이지 " & CStr(mPagesDone + 1) & " / " & CStr(total) & _
+        lblPage.Caption = "페이지 " & CStr(idx) & " / " & CStr(total) & _
                           "  (원본 " & CStr(pageIndex) & "쪽)"
         lblDetail.Caption = "이미지 준비 중"
         UpdateBar total
-        prefix = MakeTempPrefix(pageIndex)
-        dest = PageOutputName(mOutput, pageIndex, mFirstPage, mLastPage)
+        prefix = MakeTempPrefix(idx)
         result = RunBackend(prefix, pageIndex - 1, total)
         If result = RUN_OK Then
+            If total = 1 Then
+                paramsSummary = FormatSinglePageParams(prefix & "_best_params.json")
+            Else
+                lineSummary = FormatCompactPageParams(prefix & "_best_params.json")
+                If Len(lineSummary) > 0 Then
+                    If summaryCount < MAX_PARAM_LINES And (Len(paramsSummary) + Len(lineSummary)) <= MAX_PARAM_CHARS Then
+                        If Len(paramsSummary) > 0 Then paramsSummary = paramsSummary & vbCrLf
+                        paramsSummary = paramsSummary & "- " & CStr(pageIndex) & "쪽: " & lineSummary
+                        summaryCount = summaryCount + 1
+                    Else
+                        summaryOmitted = summaryOmitted + 1
+                    End If
+                End If
+            End If
             EnsureOutputDefaults
             If gOutputContainer = "raw" Then
                 generated = prefix & IIf(gOutputCodec = "g4", "_best.g4", "_best.g3")
             Else
                 generated = prefix & IIf(gOutputCodec = "g4", "_best_g4.tif", "_best_g3.tif")
             End If
-            If MoveFileExA(generated, dest, MOVEFILE_REPLACE_EXISTING Or MOVEFILE_COPY_ALLOWED) = 0 Then
-                result = RUN_FAILED
-                mFailText = "페이지 " & CStr(pageIndex) & " 결과를 저장하지 못했습니다: " & dest
+            If doMerge Then
+                tempCount = tempCount + 1
+                tempOutputs(tempCount) = generated
+                DeleteBackendAuxTemps prefix
             Else
-                saved = saved + 1
+                dest = PageOutputNameEx(mOutput, pageIndex, total, False)
+                If MoveFileExA(generated, dest, MOVEFILE_REPLACE_EXISTING Or MOVEFILE_COPY_ALLOWED) = 0 Then
+                    result = RUN_FAILED
+                    mFailText = "페이지 " & CStr(pageIndex) & " 결과를 저장하지 못했습니다: " & dest
+                Else
+                    saved = saved + 1
+                End If
+                DeleteBackendTemps prefix
             End If
+        Else
+            DeleteBackendTemps prefix
         End If
-        DeleteBackendTemps prefix
         If result <> RUN_OK Then Exit For
-    Next pageIndex
+    Next idx
+    If doMerge Then
+        If result = RUN_OK Then
+            lblPage.Caption = "출력 파일 병합 중 (" & CStr(total) & "페이지)"
+            lblDetail.Caption = "멀티페이지 TIFF 생성 중"
+            DrawBar 1
+            DoEvents
+            mergePrefix = MakeTempPrefix(0)
+            listFile = mergePrefix & "_merge_list.txt"
+            mergedTemp = mergePrefix & "_merged.tif"
+            On Error Resume Next
+            lf = FreeFile
+            Open listFile For Output As #lf
+            writeErr = Err.Number
+            If writeErr = 0 Then
+                For idx = 1 To tempCount
+                    Print #lf, tempOutputs(idx)
+                Next idx
+                writeErr = Err.Number
+                Close #lf
+            End If
+            Err.Clear
+            On Error GoTo 0
+            If writeErr <> 0 Then
+                result = RUN_FAILED
+                mFailText = "TIFF 병합 목록 파일을 만들지 못했습니다."
+            Else
+                result = RunMergeBackend(listFile, mergedTemp)
+                If result = RUN_OK Then
+                    If MoveFileExA(mergedTemp, mOutput, MOVEFILE_REPLACE_EXISTING Or MOVEFILE_COPY_ALLOWED) = 0 Then
+                        result = RUN_FAILED
+                        mFailText = "병합된 TIFF 파일을 저장하지 못했습니다: " & mOutput
+                    Else
+                        saved = tempCount
+                    End If
+                End If
+            End If
+            DeleteFileQuiet listFile
+            DeleteFileQuiet mergedTemp
+        End If
+        For idx = 1 To tempCount
+            DeleteFileQuiet tempOutputs(idx)
+        Next idx
+    End If
     mRunning = False
     If result = RUN_CANCELLED Then
         gJobCancelled = True
@@ -239,9 +348,67 @@ Private Sub RunJob()
     ElseIf result = RUN_FAILED Then
         gJobMessage = mFailText
     Else
+        If total > 1 And Len(paramsSummary) > 0 Then
+            paramsSummary = "선택된 값 (페이지별):" & vbCrLf & paramsSummary
+            If summaryOmitted > 0 Then
+                paramsSummary = paramsSummary & vbCrLf & "... 외 " & CStr(summaryOmitted) & "쪽"
+            End If
+        End If
+        gJobParamsSummary = paramsSummary
         gJobSuccess = True
     End If
 End Sub
+
+Private Function RunMergeBackend(ByVal listFile As String, ByVal mergedFile As String) As Long
+    Dim exe As String
+    Dim cmd As String
+    Dim si As STARTUPINFO
+    Dim pi As PROCESS_INFORMATION
+    Dim exitCode As Long
+    Dim waitResult As Long
+    RunMergeBackend = RUN_FAILED
+    exe = GetBackendExePath()
+    If Len(exe) = 0 Then
+        mFailText = "변환 백엔드 파일을 찾을 수 없습니다."
+        Exit Function
+    End If
+    cmd = QuoteArg(exe) & " --merge-tiff-list " & QuoteArg(listFile) & " " & QuoteArg(mergedFile)
+    si.cb = Len(si)
+    si.dwFlags = STARTF_USESHOWWINDOW
+    si.wShowWindow = 0
+    If CreateProcessA(exe, cmd, 0, 0, 0, CREATE_NO_WINDOW, 0, App.path, si, pi) = 0 Then
+        mFailText = "TIFF 병합 프로세스를 시작할 수 없습니다." & vbCrLf & "API 실패 코드: " & CStr(Err.LastDllError)
+        Exit Function
+    End If
+    CloseHandle pi.hThread
+    Do
+        waitResult = WaitForSingleObject(pi.hProcess, 100)
+        If waitResult <> WAIT_TIMEOUT Then Exit Do
+        DoEvents
+        If mCancel Then
+            TerminateProcess pi.hProcess, 1
+            WaitForSingleObject pi.hProcess, 3000
+            CloseHandle pi.hProcess
+            RunMergeBackend = RUN_CANCELLED
+            Exit Function
+        End If
+    Loop
+    If mCancel Then
+        CloseHandle pi.hProcess
+        RunMergeBackend = RUN_CANCELLED
+        Exit Function
+    End If
+    If GetExitCodeProcess(pi.hProcess, exitCode) <> 0 Then
+        If exitCode = 0 Then
+            RunMergeBackend = RUN_OK
+        Else
+            mFailText = "TIFF 병합 실패: " & ExitCodeText(exitCode)
+        End If
+    Else
+        mFailText = "TIFF 병합 종료 코드를 읽지 못했습니다."
+    End If
+    CloseHandle pi.hProcess
+End Function
 
 ' 변환기를 한 번 실행하고 끝날 때까지 진행 상태를 갱신합니다.
 Private Function RunBackend(ByVal outputPrefix As String, ByVal pageIndex As Long, _
@@ -324,7 +491,7 @@ Private Function ExitCodeText(ByVal code As Long) As String
         Case 6
             ExitCodeText = "변환 엔진 오류입니다. (종료 코드 6)"
         Case 9
-            ExitCodeText = "G3 TIFF 인코딩 오류입니다. (종료 코드 9)"
+            ExitCodeText = "TIFF/팩스 인코딩 또는 병합 오류입니다. (종료 코드 9)"
         Case Else
             ExitCodeText = "알 수 없는 오류입니다. (종료 코드 " & CStr(code) & ")"
     End Select
@@ -419,8 +586,25 @@ Private Function MakeTempPrefix(ByVal pageNumber As Long) As String
     Else
         buffer = App.path & "\"
     End If
-    MakeTempPrefix = buffer & "faxgui_" & Hex$(GetTickCount()) & "_" & CStr(pageNumber)
+    mTempSeq = mTempSeq + 1
+    MakeTempPrefix = buffer & "faxgui_" & Hex$(GetTickCount()) & "_" & CStr(mTempSeq) & "_" & CStr(pageNumber)
 End Function
+
+Private Sub DeleteFileQuiet(ByVal filePath As String)
+    If Len(filePath) = 0 Then Exit Sub
+    On Error Resume Next
+    Kill filePath
+    On Error GoTo 0
+End Sub
+
+Private Sub DeleteBackendAuxTemps(ByVal prefix As String)
+    On Error Resume Next
+    Kill prefix & "_best.pgm"
+    Kill prefix & "_best_params.json"
+    Kill prefix & "_metrics.csv"
+    Kill prefix & "_progress.txt"
+    Kill prefix & "_job.txt"
+End Sub
 
 ' 변환기의 중간 CSV/PGM/JSON/진행 파일 등 임시 산출물을 지웁니다.
 Private Sub DeleteBackendTemps(ByVal prefix As String)
@@ -429,11 +613,7 @@ Private Sub DeleteBackendTemps(ByVal prefix As String)
     Kill prefix & "_best_g4.tif"
     Kill prefix & "_best.g3"
     Kill prefix & "_best.g4"
-    Kill prefix & "_best.pgm"
-    Kill prefix & "_best_params.json"
-    Kill prefix & "_metrics.csv"
-    Kill prefix & "_progress.txt"
-    Kill prefix & "_job.txt"
+    DeleteBackendAuxTemps prefix
 End Sub
 
 Private Function QuoteArg(ByVal value As String) As String
